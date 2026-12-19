@@ -1,0 +1,351 @@
+[
+    {
+        "id": "ac43302f78ec1169",
+        "type": "tab",
+        "label": "01 - MQTT Ingestion & Validation",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "2df7db6c881e1296",
+        "type": "tab",
+        "label": "02 - State Management",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "db0accbaaa7e1ee4",
+        "type": "mqtt-broker",
+        "name": "SeatSense Project Broker",
+        "broker": "127.0.0.1",
+        "port": "1884",
+        "clientid": "seatsense-nodered-middleware",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": "15",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "4163610fb17f994a",
+        "type": "mqtt in",
+        "z": "ac43302f78ec1169",
+        "name": "MQTT Seat Input",
+        "topic": "seatsense/nnu/demo-7f39a/v1/seats/+/status",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "db0accbaaa7e1ee4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 120,
+        "y": 200,
+        "wires": [
+            [
+                "58ccef5393c90fa6",
+                "b4909baf8841ee9e"
+            ]
+        ]
+    },
+    {
+        "id": "58ccef5393c90fa6",
+        "type": "debug",
+        "z": "ac43302f78ec1169",
+        "name": "Raw MQTT Message",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 440,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "ef4a15f0cc2d4922",
+        "type": "mqtt in",
+        "z": "ac43302f78ec1169",
+        "name": "MQTT Heartbeat Input",
+        "topic": "seatsense/nnu/demo-7f39a/v1/devices/+/heartbeat",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "db0accbaaa7e1ee4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 260,
+        "wires": [
+            [
+                "58ccef5393c90fa6",
+                "b4909baf8841ee9e"
+            ]
+        ]
+    },
+    {
+        "id": "a9c4d3fba3f9aa12",
+        "type": "mqtt in",
+        "z": "ac43302f78ec1169",
+        "name": "MQTT Device Status Input",
+        "topic": "seatsense/nnu/demo-7f39a/v1/devices/+/status",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "db0accbaaa7e1ee4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 320,
+        "wires": [
+            [
+                "58ccef5393c90fa6",
+                "b4909baf8841ee9e"
+            ]
+        ]
+    },
+    {
+        "id": "b4909baf8841ee9e",
+        "type": "json",
+        "z": "ac43302f78ec1169",
+        "name": "Parse MQTT JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 430,
+        "y": 260,
+        "wires": [
+            [
+                "61c9fa6cf40ee543"
+            ]
+        ]
+    },
+    {
+        "id": "61c9fa6cf40ee543",
+        "type": "function",
+        "z": "ac43302f78ec1169",
+        "name": "Validate MQTT Message",
+        "func": "\nconst BASE_TOPIC = \"seatsense/nnu/demo-7f39a/v1\";\nconst DEVICE_ID = \"ESP32-01\";\n\nconst payload = msg.payload;\nconst topic = msg.topic;\n\nfunction reject(reason) {\n    msg.validationError = reason;\n    msg.receivedAt = Date.now();\n    return [null, msg];\n}\n\n\nif (!payload || typeof payload !== \"object\" ||\n    Array.isArray(payload)) {\n    return reject(\"Invalid payload structure\");\n}\n\nif (typeof topic !== \"string\" ||\n    !topic.startsWith(BASE_TOPIC + \"/\")) {\n    return reject(\"Invalid MQTT topic\");\n}\n\n\nif (payload.deviceId !== DEVICE_ID) {\n    return reject(\"Unknown device\");\n}\n\nconst parts = topic\n    .slice(BASE_TOPIC.length + 1)\n    .split(\"/\");\n\nif (parts.length !== 3) {\n    return reject(\"Invalid topic structure\");\n}\n\nlet messageType;\n\n\nif (parts[0] === \"seats\" && parts[2] === \"status\") {\n\n    const seatId = parts[1];\n\n    if (!/^S[1-8]$/.test(seatId)) {\n        return reject(\"Invalid seat ID\");\n    }\n\n    if (payload.seatId !== seatId) {\n        return reject(\"Seat ID does not match topic\");\n    }\n\n    const expectedZone =\n        Number(seatId.slice(1)) <= 4 ? \"A\" : \"B\";\n\n    if (payload.zone !== expectedZone) {\n        return reject(\"Invalid seat zone\");\n    }\n\n    if (![\"AVAILABLE\", \"OCCUPIED\"].includes(payload.status)) {\n        return reject(\"Invalid seat status\");\n    }\n\n    if (msg.retain === true) {\n        return reject(\"Retained seat reading\");\n    }\n\n    messageType = \"seat\";\n\n\n} else if (parts[0] === \"devices\") {\n\n    if (parts[1] !== payload.deviceId) {\n        return reject(\"Device ID does not match topic\");\n    }\n\n    if (parts[2] === \"heartbeat\") {\n\n        if (payload.status !== \"ONLINE\") {\n            return reject(\"Invalid heartbeat status\");\n        }\n\n        if (msg.retain === true) {\n            return reject(\"Retained heartbeat\");\n        }\n\n        messageType = \"heartbeat\";\n\n    } else if (parts[2] === \"status\") {\n\n        if (![\"ONLINE\", \"OFFLINE\"].includes(payload.status)) {\n            return reject(\"Invalid device status\");\n        }\n\n        messageType = \"device_status\";\n\n    } else {\n        return reject(\"Unsupported device topic\");\n    }\n\n} else {\n    return reject(\"Unsupported MQTT topic\");\n}\n\n\nmsg.messageType = messageType;\nmsg.receivedAt = Date.now();\nmsg.validated = true;\n\nreturn [msg, null];\n",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 260,
+        "wires": [
+            [
+                "9d163ac52b388b61",
+                "db18abb382a5fa5c"
+            ],
+            [
+                "69685443a6ef5e15"
+            ]
+        ]
+    },
+    {
+        "id": "9d163ac52b388b61",
+        "type": "debug",
+        "z": "ac43302f78ec1169",
+        "name": "Valid MQTT Message",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 920,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "69685443a6ef5e15",
+        "type": "debug",
+        "z": "ac43302f78ec1169",
+        "name": "Rejected MQTT Message",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 930,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "1fd109c612faac4c",
+        "type": "catch",
+        "z": "ac43302f78ec1169",
+        "name": "Catch JSON Parsing Errors",
+        "scope": [
+            "b4909baf8841ee9e"
+        ],
+        "uncaught": false,
+        "x": 440,
+        "y": 440,
+        "wires": [
+            [
+                "c2b99aad69b53c2b"
+            ]
+        ]
+    },
+    {
+        "id": "c2b99aad69b53c2b",
+        "type": "debug",
+        "z": "ac43302f78ec1169",
+        "name": "Malformed JSON Error",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 700,
+        "y": 440,
+        "wires": []
+    },
+    {
+        "id": "db18abb382a5fa5c",
+        "type": "link out",
+        "z": "ac43302f78ec1169",
+        "name": "To State Management",
+        "mode": "link",
+        "links": [
+            "a640c63232efdce8"
+        ],
+        "x": 875,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "d5475b1019acec69",
+        "type": "status",
+        "z": "ac43302f78ec1169",
+        "name": "Broker Connection Monitor",
+        "scope": [
+            "4163610fb17f994a"
+        ],
+        "x": 650,
+        "y": 320,
+        "wires": [
+            [
+                "db18abb382a5fa5c"
+            ]
+        ]
+    },
+    {
+        "id": "a640c63232efdce8",
+        "type": "link in",
+        "z": "2df7db6c881e1296",
+        "name": "Validated MQTT Input",
+        "links": [
+            "db18abb382a5fa5c"
+        ],
+        "x": 265,
+        "y": 160,
+        "wires": [
+            [
+                "968e5d5db3b39e21"
+            ]
+        ]
+    },
+    {
+        "id": "968e5d5db3b39e21",
+        "type": "function",
+        "z": "2df7db6c881e1296",
+        "name": "Central State Manager",
+        "func": "\nconst DEVICE_TIMEOUT_MS = 30000;\nconst SEAT_TIMEOUT_MS = 30000;\nconst SNAPSHOT_INTERVAL_MS = 30000;\n\nconst seats = context.get(\"seats\");\nconst devices = context.get(\"devices\");\n\nlet brokerConnected = context.get(\"brokerConnected\");\nlet lastPeriodicSnapshotAt =\n    context.get(\"lastPeriodicSnapshotAt\") ?? null;\n\nconst now = Date.now();\nconst changes = [];\nconst deviceChanges = [];\n\nlet forceSnapshot = false;\n\n\n\nfunction updateSeat(seat, newStatus) {\n    if (seat.status === newStatus) {\n        return;\n    }\n\n    changes.push({\n        seatId: seat.seatId,\n        previousStatus: seat.status,\n        newStatus: newStatus,\n        changedAt: now\n    });\n\n    seat.status = newStatus;\n    seat.lastChangedAt = now;\n}\n\nfunction updateDevice(device, newStatus) {\n    if (device.status === newStatus) {\n        return;\n    }\n\n    deviceChanges.push({\n        deviceId: device.deviceId,\n        previousStatus: device.status,\n        newStatus: newStatus,\n        changedAt: now\n    });\n\n    device.status = newStatus;\n    device.lastChangedAt = now;\n}\n\nfunction invalidateDeviceSeats(deviceId) {\n    for (const seat of Object.values(seats)) {\n        if (seat.deviceId === deviceId) {\n            updateSeat(seat, \"UNKNOWN\");\n            seat.lastSeenAt = null;\n        }\n    }\n}\n\nfunction markDeviceOffline(device) {\n    updateDevice(device, \"OFFLINE\");\n\n    device.lastHeartbeatAt = null;\n    device.lastSeenAt = null;\n\n    invalidateDeviceSeats(device.deviceId);\n}\n\nfunction hasFreshHeartbeat(device) {\n    return (\n        device.status === \"ONLINE\" &&\n        device.lastHeartbeatAt !== null &&\n        now - device.lastHeartbeatAt < DEVICE_TIMEOUT_MS\n    );\n}\n\n\n\nif (\n    msg.status &&\n    msg.status.source &&\n    msg.status.source.type === \"mqtt in\"\n) {\n    const status = String(\n        msg.status.text || \"\"\n    ).toLowerCase();\n\n    if (\n        status === \"connected\" ||\n        status === \"node-red:common.status.connected\"\n    ) {\n        if (brokerConnected !== true) {\n            brokerConnected = true;\n            forceSnapshot = true;\n        }\n\n    } else if (\n        [\"disconnected\", \"connecting\",\n            \"connection failed\"].includes(status) ||\n        msg.status.fill === \"red\" ||\n        msg.status.fill === \"yellow\"\n    ) {\n        if (brokerConnected !== false) {\n            brokerConnected = false;\n\n            for (const device of Object.values(devices)) {\n                markDeviceOffline(device);\n            }\n\n            forceSnapshot = true;\n        }\n\n    } else {\n        return null;\n    }\n}\n\n\n\nelse if (msg.topic === \"system/tick\") {\n\n    for (const device of Object.values(devices)) {\n\n        if (\n            device.status === \"ONLINE\" &&\n            !hasFreshHeartbeat(device)\n        ) {\n            markDeviceOffline(device);\n        }\n    }\n\n    for (const seat of Object.values(seats)) {\n\n        if (\n            seat.status !== \"UNKNOWN\" &&\n            seat.lastSeenAt !== null &&\n            now - seat.lastSeenAt >= SEAT_TIMEOUT_MS\n        ) {\n            updateSeat(seat, \"UNKNOWN\");\n            seat.lastSeenAt = null;\n        }\n    }\n}\n\n\n\nelse {\n\n    if (msg.validated !== true) {\n        return null;\n    }\n\n    const data = msg.payload;\n    const device = devices[data.deviceId];\n\n    if (!device) {\n        node.warn(\"Unknown device\");\n        return null;\n    }\n\n    if (brokerConnected === false) {\n        return null;\n    }\n\n    switch (msg.messageType) {\n\n        case \"seat\": {\n            const seat = seats[data.seatId];\n\n            if (\n                !seat ||\n                seat.deviceId !== data.deviceId ||\n                msg.retain === true\n            ) {\n                return null;\n            }\n\n           \n            if (!hasFreshHeartbeat(device)) {\n\n                if (device.status === \"ONLINE\") {\n                    markDeviceOffline(device);\n                }\n\n                break;\n            }\n\n            seat.lastSeenAt = now;\n            device.lastSeenAt = now;\n\n            updateSeat(seat, data.status);\n\n            break;\n        }\n\n        case \"heartbeat\": {\n            if (msg.retain === true) {\n                return null;\n            }\n\n         \n            if (\n                device.status === \"ONLINE\" &&\n                !hasFreshHeartbeat(device)\n            ) {\n                markDeviceOffline(device);\n            }\n\n            device.lastHeartbeatAt = now;\n            device.lastSeenAt = now;\n\n            updateDevice(device, \"ONLINE\");\n\n            break;\n        }\n\n        case \"device_status\": {\n            if (data.status === \"OFFLINE\") {\n                markDeviceOffline(device);\n            }\n\n           \n\n            break;\n        }\n\n        default:\n            return null;\n    }\n}\n\n\ncontext.set(\"seats\", seats);\ncontext.set(\"devices\", devices);\ncontext.set(\"brokerConnected\", brokerConnected);\n\n\nconst snapshot = Object.values(seats).map(seat => ({\n    seatId: seat.seatId,\n    status: seat.status\n}));\n\nconst available = snapshot.filter(\n    seat => seat.status === \"AVAILABLE\"\n).length;\n\nconst occupied = snapshot.filter(\n    seat => seat.status === \"OCCUPIED\"\n).length;\n\nconst unknown = snapshot.filter(\n    seat => seat.status === \"UNKNOWN\"\n).length;\n\n\n\nnode.status({\n    fill: brokerConnected === false\n        ? \"red\"\n        : unknown > 0\n            ? \"yellow\"\n            : \"green\",\n\n    shape: \"dot\",\n\n    text: brokerConnected === false\n        ? \"Broker disconnected\"\n        : `A:${available} O:${occupied} U:${unknown}`\n});\n\n\nconst periodicSnapshot =\n    lastPeriodicSnapshotAt === null ||\n    now - lastPeriodicSnapshotAt >= SNAPSHOT_INTERVAL_MS;\n\nif (\n    changes.length === 0 &&\n    deviceChanges.length === 0 &&\n    !periodicSnapshot &&\n    !forceSnapshot\n) {\n    return null;\n}\n\nif (periodicSnapshot) {\n    context.set(\"lastPeriodicSnapshotAt\", now);\n}\n\ncontext.set(\"lastSnapshotAt\", now);\n\n\n\nreturn {\n    topic: \"seatsense/state/snapshot\",\n\n    payload: snapshot,\n\n    stateChanges: changes,\n    hasStateChange: changes.length > 0,\n\n    deviceChanges: deviceChanges,\n\n    deviceState: {\n        ...devices[\"ESP32-01\"]\n    },\n\n    brokerConnected: brokerConnected,\n\n    snapshotAt: now,\n\n    periodicSnapshot: periodicSnapshot\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "const seats = {};\n\nfor (let i = 1; i <= 8; i++) {\n    const seatId = `S${i}`;\n\n    seats[seatId] = {\n        seatId: seatId,\n        deviceId: \"ESP32-01\",\n        zone: i <= 4 ? \"A\" : \"B\",\n        status: \"UNKNOWN\",\n        lastSeenAt: null,\n        lastChangedAt: null\n    };\n}\n\nconst devices = {\n    \"ESP32-01\": {\n        deviceId: \"ESP32-01\",\n        status: \"UNKNOWN\",\n        lastHeartbeatAt: null,\n        lastSeenAt: null,\n        lastChangedAt: null\n    }\n};\n\ncontext.set(\"seats\", seats);\ncontext.set(\"devices\", devices);\ncontext.set(\"brokerConnected\", null);\ncontext.set(\"lastSnapshotAt\", null);\ncontext.set(\"lastPeriodicSnapshotAt\", null);\n\nnode.status({\n    fill: \"grey\",\n    shape: \"ring\",\n    text: \"Waiting for MQTT data\"\n});",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 220,
+        "wires": [
+            [
+                "0add475d6a9649cc"
+            ]
+        ]
+    },
+    {
+        "id": "0add475d6a9649cc",
+        "type": "debug",
+        "z": "2df7db6c881e1296",
+        "name": "Current Seat Snapshot",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 700,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "d236e10ad551071b",
+        "type": "inject",
+        "z": "2df7db6c881e1296",
+        "name": "Failure Detection Timer",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "1",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "system/tick",
+        "payload": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 280,
+        "wires": [
+            [
+                "968e5d5db3b39e21"
+            ]
+        ]
+    }
+]
