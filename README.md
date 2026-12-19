@@ -1,4 +1,4 @@
-﻿# SeatSense IoT
+# SeatSense IoT
 
 An IoT-based smart seat occupancy monitoring system designed to improve
 study space utilization through real-time monitoring, intelligent
@@ -69,18 +69,32 @@ SeatSense-IoT/
 |   |-- automation/
 |   |-- dashboard/
 |   |-- analytics/
+|   |-- database/
 |   `-- tests/
 |-- shared/
 |   |-- schemas/
 |   |-- mqtt-contracts/
 |   `-- config/
+|-- integration/
 |-- docs/
 |   |-- architecture/
 |   |-- setup/
-|   `-- integration/
+|   |-- integration/
+|   `-- progress/
+|-- .env.example
+|-- .gitattributes
 |-- .gitignore
 `-- README.md
 ```
+
+## Integration Documentation
+
+- [MQTT Integration Contract](shared/mqtt-contracts/README.md)
+- [Application Integration Contract](docs/integration/application-contract.md)
+
+The project uses Mosquitto as its MQTT broker.
+The integration contracts are subject to team approval and testing.
+
 
 ## Team Responsibilities
 

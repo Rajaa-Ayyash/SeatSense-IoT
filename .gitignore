@@ -37,3 +37,21 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Additional Node-RED credentials
+*_cred.json
+.config.nodes.json
+.config.projects.json
+.sessions.json
+.context/
+
+# Local runtime data
+data/
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Local secrets
+secrets.json
+secrets.ini
