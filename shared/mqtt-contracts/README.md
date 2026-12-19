@@ -27,7 +27,7 @@ broker and forwards incoming messages to the local broker.
 Configuration file: middleware/mqtt/mosquitto.conf
 
 External-to-local message delivery has been verified using
-MQTT CLI tools and Node-RED. Wokwi integration is pending.
+MQTT CLI tools and Node-RED. Wokwi MQTT communication has also been verified using simulated seat states.
 
 The public broker is restricted to non-sensitive academic
 demonstration data and must not be used for production.
