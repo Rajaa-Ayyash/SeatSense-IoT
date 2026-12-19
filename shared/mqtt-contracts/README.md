@@ -1,6 +1,6 @@
 # SeatSense MQTT Integration Contract
 
-Version: 1.2 (Draft - MQTT Bridge integration)
+Version: 1.3 (Draft - Four-device integration)
 
 ## Broker Configuration
 
@@ -35,9 +35,16 @@ demonstration data and must not be used for production.
 
 ## Device and Seat Mapping
 
-- Initial device: ESP32-01
-- Zone A: S1, S2, S3, S4
-- Zone B: S5, S6, S7, S8
+| Device ID | Seats | Zone |
+|---|---|---|
+| ESP32-01 | S1, S2 | A |
+| ESP32-02 | S3, S4 | A |
+| ESP32-03 | S5, S6 | B |
+| ESP32-04 | S7, S8 | B |
+
+Every device has a unique MQTT client ID and may publish
+only readings belonging to its assigned seats.
+
 
 ## MQTT Topics
 
@@ -63,6 +70,25 @@ All topics use the configured base topic.
 Valid incoming states: AVAILABLE, OCCUPIED.
 
 UNKNOWN is assigned by the middleware when data becomes unreliable.
+
+## Sensor Fault Payload
+
+```json
+{
+  "deviceId": "ESP32-01",
+  "seatId": "S1",
+  "zone": "A",
+  "error": "INVALID_READING"
+}
+```
+
+Sensor faults use the normal seat status topic without a
+status field. The middleware immediately marks the affected
+seat UNKNOWN. Other seats remain unaffected.
+
+Only a fresh validated AVAILABLE or OCCUPIED reading
+can restore the affected seat when its device is online.
+
 
 ## Heartbeat and Connection Payload
 

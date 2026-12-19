@@ -1,97 +1,48 @@
--- SeatSense | Student 3 | Historical analytics
--- Source: application/automation/SeatSense_Student3_Team_Flows.json
--- SQLite read-only reference queries extracted from Node-RED Function nodes.
--- Prerequisite: Initialize Seat History in the imported application.
--- The application already contains these queries. Importing the main flows is sufficient;
--- this SQL file is for documentation, inspection, and optional execution against local SQLite.
--- No student data or credentials are included.
+-- SeatSense historical analytics
+-- Historical KPIs use complete snapshots only.
+-- Partial trend values represent confirmed minimum occupancy.
 
--- 1. Historical occupancy statistics and peak sampled hour
--- Node: Calculate Historical Statistics
--- Each snapshot has equal weight. Peak hour uses the runtime local timezone. UNKNOWN does not count as occupied.
-WITH snapshots AS (
-
-    SELECT
-        snapshot_id,
-        MAX(recorded_at) AS event_time,
-        COUNT(*) AS total_seats,
-
-        SUM(
-            CASE WHEN status = 'OCCUPIED'
-            THEN 1 ELSE 0 END
-        ) AS occupied,
-
-        SUM(
-            CASE WHEN status = 'AVAILABLE'
-            THEN 1 ELSE 0 END
-        ) AS available,
-
-        SUM(
-            CASE WHEN status = 'UNKNOWN'
-            THEN 1 ELSE 0 END
-        ) AS unknown,
-
-        100.0 * SUM(
-            CASE WHEN status = 'OCCUPIED'
-            THEN 1 ELSE 0 END
-        ) / COUNT(*) AS occupancy
-
+WITH counts AS (
+    SELECT snapshot_id,
+           MAX(recorded_at) AS event_time,
+           COUNT(*) AS total_seats,
+           SUM(status = 'OCCUPIED') AS occupied,
+           SUM(status = 'AVAILABLE') AS available
     FROM seat_history
-
     GROUP BY snapshot_id
-
 ),
-
+snapshots AS (
+    SELECT *,
+           CASE WHEN total_seats = 8
+                AND occupied + available = 8
+                THEN 100.0 * occupied / 8
+           END AS occupancy
+    FROM counts
+),
 hourly AS (
-
-    SELECT
-
-        strftime(
-            '%H',
-            event_time / 1000,
-            'unixepoch',
-            'localtime'
-        ) AS hour,
-
-        AVG(occupancy) AS avg_occupancy
-
+    SELECT strftime('%H', event_time / 1000,
+                    'unixepoch', 'localtime') AS hour,
+           AVG(occupancy) AS avg_occupancy
     FROM snapshots
-
+    WHERE occupancy IS NOT NULL
     GROUP BY hour
-
 )
-
 SELECT
-
-    (SELECT COUNT(*)
-     FROM seat_history) AS total_records,
-
+    (SELECT COUNT(*) FROM seat_history) AS total_records,
     COUNT(*) AS total_snapshots,
-
-    ROUND(AVG(occupancy), 2)
-        AS average_occupancy,
-
-    ROUND(MAX(occupancy), 2)
-        AS highest_occupancy,
-
-    ROUND(MIN(occupancy), 2)
-        AS lowest_occupancy,
-
-    (SELECT hour
-     FROM hourly
+    ROUND(AVG(occupancy), 2) AS average_occupancy,
+    ROUND(MAX(occupancy), 2) AS highest_occupancy,
+    ROUND(MIN(occupancy), 2) AS lowest_occupancy,
+    (SELECT hour FROM hourly
      ORDER BY avg_occupancy DESC, hour
      LIMIT 1) AS peak_hour,
-
-    (SELECT ROUND(avg_occupancy, 2)
-     FROM hourly
+    (SELECT ROUND(avg_occupancy, 2) FROM hourly
      ORDER BY avg_occupancy DESC, hour
-     LIMIT 1) AS peak_hour_occupancy
-
+     LIMIT 1) AS peak_hour_occupancy,
+    COUNT(occupancy) AS complete_snapshots
 FROM snapshots;
 
--- 2. Estimated occupied and available duration per seat
--- Node: Calculate Usage Duration
--- LEAD finds the next sample. Exclude intervals over 120 seconds and the interval after the last reading. Durations are estimates in seconds.
+-- Estimated usage duration per seat
 WITH history AS (
 
     SELECT
@@ -144,61 +95,24 @@ GROUP BY seat_id, zone
 
 ORDER BY seat_id;
 
--- 3. Occupancy trend and zone comparison
--- Node: Calculate Occupancy Trend
--- Returns the latest 30 snapshots in chronological order, including counts and occupancy by zone.
-SELECT *
-
-FROM (
-
-    SELECT
-
-        snapshot_id,
-
-        MAX(recorded_at) AS event_time,
-
-        SUM(CASE
-            WHEN status = 'OCCUPIED'
-            THEN 1 ELSE 0
-        END) AS occupied,
-
-        SUM(CASE
-            WHEN status = 'AVAILABLE'
-            THEN 1 ELSE 0
-        END) AS available,
-
-        SUM(CASE
-            WHEN status = 'UNKNOWN'
-            THEN 1 ELSE 0
-        END) AS unknown,
-
-        ROUND(
-            100.0 * SUM(CASE
-                WHEN status = 'OCCUPIED'
-                THEN 1 ELSE 0
-            END) / COUNT(*), 2
-        ) AS occupancy,
-
-        SUM(CASE
-            WHEN zone = 'A'
-            AND status = 'OCCUPIED'
-            THEN 1 ELSE 0
-        END) AS zone_a_occupied,
-
-        SUM(CASE
-            WHEN zone = 'B'
-            AND status = 'OCCUPIED'
-            THEN 1 ELSE 0
-        END) AS zone_b_occupied
-
+-- Latest 30 snapshots
+SELECT * FROM (
+    SELECT snapshot_id,
+           MAX(recorded_at) AS event_time,
+           SUM(status = 'OCCUPIED') AS occupied,
+           SUM(status = 'AVAILABLE') AS available,
+           8 - SUM(status IN ('OCCUPIED', 'AVAILABLE')) AS unknown,
+           CASE WHEN SUM(status IN ('OCCUPIED', 'AVAILABLE')) > 0
+                THEN ROUND(100.0 * SUM(status = 'OCCUPIED') / 8, 2)
+           END AS occupancy,
+           SUM(zone = 'A' AND status = 'OCCUPIED') AS zone_a_occupied,
+           SUM(zone = 'B' AND status = 'OCCUPIED') AS zone_b_occupied,
+           4 - SUM(zone = 'A' AND status IN ('OCCUPIED', 'AVAILABLE')) AS zone_a_unknown,
+           4 - SUM(zone = 'B' AND status IN ('OCCUPIED', 'AVAILABLE')) AS zone_b_unknown,
+           MAX(id) AS latest_id
     FROM seat_history
-
     GROUP BY snapshot_id
-
-    ORDER BY event_time DESC
-
+    ORDER BY event_time DESC, latest_id DESC
     LIMIT 30
-
 )
-
-ORDER BY event_time ASC;
+ORDER BY event_time ASC, latest_id ASC;

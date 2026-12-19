@@ -55,3 +55,9 @@ data/
 # Local secrets
 secrets.json
 secrets.ini
+
+# Additional isolated runtime and test cache
+.nodered-local/
+.node-red/
+__pycache__/
+*.pyc

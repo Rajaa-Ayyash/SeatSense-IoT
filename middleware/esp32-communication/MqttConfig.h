@@ -14,9 +14,7 @@ namespace SeatSenseConfig {
     constexpr uint16_t MQTT_PORT = 1883;
 
     // Device identity
-    constexpr char DEVICE_ID[] = "ESP32-01";
-    constexpr char MQTT_CLIENT_ID[] =
-        "seatsense-nnu-demo-7f39a-ESP32-01";
+    constexpr uint8_t DEVICE_COUNT = 4;
 
     // Shared topic namespace
     constexpr char BASE_TOPIC[] =
@@ -33,7 +31,8 @@ namespace SeatSenseConfig {
     constexpr uint16_t MQTT_BUFFER_SIZE = 512;
 
     // Seat configuration
-    constexpr uint8_t SEAT_COUNT = 8;
+    constexpr uint8_t SEAT_COUNT = 2;
+    constexpr uint32_t SENSOR_FRESHNESS_MS = 5000;
 
 }
 

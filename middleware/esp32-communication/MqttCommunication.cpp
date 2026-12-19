@@ -5,17 +5,37 @@ using namespace SeatSenseConfig;
 
 namespace SeatSense {
 
-MqttCommunication::MqttCommunication()
-    : mqttClient_(wifiClient_),
+MqttCommunication::MqttCommunication(uint8_t deviceNumber)
+    : firstSeat_(
+          deviceNumber >= 1 && deviceNumber <= DEVICE_COUNT
+              ? (deviceNumber - 1) * SEAT_COUNT + 1
+              : 0
+      ),
+      deviceId_{},
+      clientId_{},
+      mqttClient_(wifiClient_),
       seats_{},
       lastWifiAttempt_(0),
       lastMqttAttempt_(0),
       lastHeartbeat_(0),
       wifiAttempted_(false),
       mqttAttempted_(false) {
+    if (firstSeat_ == 0) {
+        return;
+    }
+
+    snprintf(deviceId_, sizeof(deviceId_),
+        "ESP32-%02u", static_cast<unsigned int>(deviceNumber));
+
+    snprintf(clientId_, sizeof(clientId_),
+        "seatsense-nnu-demo-7f39a-%s", deviceId_);
 }
 
 void MqttCommunication::begin() {
+    if (firstSeat_ == 0) {
+        Serial.println("[MQTT] Invalid device number");
+        return;
+    }
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
 
@@ -31,6 +51,9 @@ void MqttCommunication::begin() {
 }
 
 void MqttCommunication::update() {
+    if (firstSeat_ == 0) {
+        return;
+    }
     uint32_t now = millis();
 
     maintainWiFi(now);
@@ -67,6 +90,12 @@ void MqttCommunication::update() {
 
         if (!seat.initialized) {
             continue;
+        }
+
+        if (seat.status != SeatStatus::INVALID_READING &&
+            millis() - seat.lastReadingAt >= SENSOR_FRESHNESS_MS) {
+            seat.status = SeatStatus::INVALID_READING;
+            seat.dirty = true;
         }
 
         bool periodicUpdate =
@@ -121,20 +150,20 @@ void MqttCommunication::maintainMqtt(uint32_t now) {
         sizeof(statusTopic),
         "%s/devices/%s/status",
         BASE_TOPIC,
-        DEVICE_ID
+        deviceId_
     );
 
     snprintf(
         willPayload,
         sizeof(willPayload),
         "{\"deviceId\":\"%s\",\"status\":\"OFFLINE\"}",
-        DEVICE_ID
+        deviceId_
     );
 
     Serial.println("[MQTT] Connecting...");
 
     bool connected = mqttClient_.connect(
-        MQTT_CLIENT_ID,
+        clientId_,
         statusTopic,
         0,
         true,
@@ -165,16 +194,20 @@ bool MqttCommunication::setSeatStatus(
     uint8_t seatNumber,
     SeatStatus status
 ) {
-    if (seatNumber == 0 || seatNumber > SEAT_COUNT) {
+    if (firstSeat_ == 0 ||
+        seatNumber < firstSeat_ ||
+        seatNumber >= firstSeat_ + SEAT_COUNT) {
         return false;
     }
 
     if (status != SeatStatus::AVAILABLE &&
-        status != SeatStatus::OCCUPIED) {
+        status != SeatStatus::OCCUPIED &&
+        status != SeatStatus::INVALID_READING) {
         return false;
     }
 
-    SeatState& seat = seats_[seatNumber - 1];
+    SeatState& seat = seats_[seatNumber - firstSeat_];
+    seat.lastReadingAt = millis();
 
     if (!seat.initialized || seat.status != status) {
         seat.status = status;
@@ -194,14 +227,14 @@ bool MqttCommunication::publishConnectionStatus() {
         sizeof(topic),
         "%s/devices/%s/status",
         BASE_TOPIC,
-        DEVICE_ID
+        deviceId_
     );
 
     snprintf(
         payload,
         sizeof(payload),
         "{\"deviceId\":\"%s\",\"status\":\"ONLINE\"}",
-        DEVICE_ID
+        deviceId_
     );
 
     return mqttClient_.publish(topic, payload, true);
@@ -216,14 +249,14 @@ bool MqttCommunication::publishHeartbeat() {
         sizeof(topic),
         "%s/devices/%s/heartbeat",
         BASE_TOPIC,
-        DEVICE_ID
+        deviceId_
     );
 
     snprintf(
         payload,
         sizeof(payload),
         "{\"deviceId\":\"%s\",\"status\":\"ONLINE\"}",
-        DEVICE_ID
+        deviceId_
     );
 
     bool published = mqttClient_.publish(
@@ -240,36 +273,29 @@ bool MqttCommunication::publishHeartbeat() {
 }
 
 bool MqttCommunication::publishSeat(uint8_t index) {
-    unsigned int seatNumber = index + 1;
+    unsigned int seatNumber = firstSeat_ + index;
     char zone = seatNumber <= 4 ? 'A' : 'B';
 
     char topic[128];
     char payload[192];
 
-    snprintf(
-        topic,
-        sizeof(topic),
-        "%s/seats/S%u/status",
-        BASE_TOPIC,
-        seatNumber
-    );
+    snprintf(topic, sizeof(topic),
+        "%s/seats/S%u/status", BASE_TOPIC, seatNumber);
 
-    snprintf(
-        payload,
-        sizeof(payload),
-        "{\"deviceId\":\"%s\",\"seatId\":\"S%u\","
-        "\"zone\":\"%c\",\"status\":\"%s\"}",
-        DEVICE_ID,
-        seatNumber,
-        zone,
-        statusToString(seats_[index].status)
-    );
+    if (seats_[index].status == SeatStatus::INVALID_READING) {
+        snprintf(payload, sizeof(payload),
+            "{\"deviceId\":\"%s\",\"seatId\":\"S%u\","
+            "\"zone\":\"%c\",\"error\":\"INVALID_READING\"}",
+            deviceId_, seatNumber, zone);
+    } else {
+        snprintf(payload, sizeof(payload),
+            "{\"deviceId\":\"%s\",\"seatId\":\"S%u\","
+            "\"zone\":\"%c\",\"status\":\"%s\"}",
+            deviceId_, seatNumber, zone,
+            statusToString(seats_[index].status));
+    }
 
-    bool published = mqttClient_.publish(
-        topic,
-        payload,
-        false
-    );
+    bool published = mqttClient_.publish(topic, payload, false);
 
     if (published) {
         Serial.printf("[MQTT] %s\n", payload);

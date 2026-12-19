@@ -1,0 +1,1682 @@
+[
+    {
+        "id": "ac43302f78ec1169",
+        "type": "tab",
+        "label": "01 - MQTT Ingestion & Validation",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "2df7db6c881e1296",
+        "type": "tab",
+        "label": "02 - State Management",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "db0accbaaa7e1ee4",
+        "type": "mqtt-broker",
+        "name": "SeatSense Project Broker",
+        "broker": "127.0.0.1",
+        "port": "1884",
+        "clientid": "seatsense-nodered-middleware",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": "15",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "4163610fb17f994a",
+        "type": "mqtt in",
+        "z": "ac43302f78ec1169",
+        "name": "MQTT Seat Input",
+        "topic": "seatsense/nnu/demo-7f39a/v1/seats/+/status",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "db0accbaaa7e1ee4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 120,
+        "y": 200,
+        "wires": [
+            [
+                "58ccef5393c90fa6",
+                "b4909baf8841ee9e"
+            ]
+        ]
+    },
+    {
+        "id": "58ccef5393c90fa6",
+        "type": "debug",
+        "z": "ac43302f78ec1169",
+        "name": "Raw MQTT Message",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 440,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "ef4a15f0cc2d4922",
+        "type": "mqtt in",
+        "z": "ac43302f78ec1169",
+        "name": "MQTT Heartbeat Input",
+        "topic": "seatsense/nnu/demo-7f39a/v1/devices/+/heartbeat",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "db0accbaaa7e1ee4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 260,
+        "wires": [
+            [
+                "58ccef5393c90fa6",
+                "b4909baf8841ee9e"
+            ]
+        ]
+    },
+    {
+        "id": "a9c4d3fba3f9aa12",
+        "type": "mqtt in",
+        "z": "ac43302f78ec1169",
+        "name": "MQTT Device Status Input",
+        "topic": "seatsense/nnu/demo-7f39a/v1/devices/+/status",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "db0accbaaa7e1ee4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 320,
+        "wires": [
+            [
+                "58ccef5393c90fa6",
+                "b4909baf8841ee9e"
+            ]
+        ]
+    },
+    {
+        "id": "b4909baf8841ee9e",
+        "type": "json",
+        "z": "ac43302f78ec1169",
+        "name": "Parse MQTT JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 430,
+        "y": 260,
+        "wires": [
+            [
+                "61c9fa6cf40ee543"
+            ]
+        ]
+    },
+    {
+        "id": "61c9fa6cf40ee543",
+        "type": "function",
+        "z": "ac43302f78ec1169",
+        "name": "Validate MQTT Message",
+        "func": "\nconst BASE_TOPIC = \"seatsense/nnu/demo-7f39a/v1\";\nconst DEVICE_PATTERN = /^ESP32-0[1-4]$/;\n\nconst payload = msg.payload;\nconst topic = msg.topic;\n\nfunction reject(reason) {\n    msg.validationError = reason;\n    msg.receivedAt = Date.now();\n    return [null, msg];\n}\n\n\nif (!payload || typeof payload !== \"object\" ||\n    Array.isArray(payload)) {\n    return reject(\"Invalid payload structure\");\n}\n\nif (typeof topic !== \"string\" ||\n    !topic.startsWith(BASE_TOPIC + \"/\")) {\n    return reject(\"Invalid MQTT topic\");\n}\n\n\nif (typeof payload.deviceId !== \"string\" || !DEVICE_PATTERN.test(payload.deviceId)) {\n    return reject(\"Unknown device\");\n}\n\nconst parts = topic\n    .slice(BASE_TOPIC.length + 1)\n    .split(\"/\");\n\nif (parts.length !== 3) {\n    return reject(\"Invalid topic structure\");\n}\n\nlet messageType;\n\n\nif (parts[0] === \"seats\" && parts[2] === \"status\") {\n\n    const seatId = parts[1];\n\n    if (!/^S[1-8]$/.test(seatId)) {\n        return reject(\"Invalid seat ID\");\n    }\n\n    if (payload.seatId !== seatId) {\n        return reject(\"Seat ID does not match topic\");\n    }\n\n    const expectedDevice =\n        \"ESP32-0\" + Math.ceil(Number(seatId.slice(1)) / 2);\n\n    if (payload.deviceId !== expectedDevice) {\n        return reject(\"Seat belongs to another device\");\n    }\n\n    const expectedZone =\n        Number(seatId.slice(1)) <= 4 ? \"A\" : \"B\";\n\n    if (payload.zone !== expectedZone) {\n        return reject(\"Invalid seat zone\");\n    }\n\n    const sensorFault =\n        payload.error === \"INVALID_READING\" &&\n        !Object.hasOwn(payload, \"status\");\n\n    if (Object.hasOwn(payload, \"error\") && !sensorFault) {\n        return reject(\"Invalid sensor fault\");\n    }\n\n    if (!sensorFault &&\n        ![\"AVAILABLE\", \"OCCUPIED\"].includes(payload.status)) {\n        return reject(\"Invalid seat status\");\n    }\n\n    if (msg.retain === true) {\n        return reject(\"Retained seat reading\");\n    }\n\n    messageType = sensorFault ? \"seat_fault\" : \"seat\";\n\n\n} else if (parts[0] === \"devices\") {\n\n    if (parts[1] !== payload.deviceId) {\n        return reject(\"Device ID does not match topic\");\n    }\n\n    if (parts[2] === \"heartbeat\") {\n\n        if (payload.status !== \"ONLINE\") {\n            return reject(\"Invalid heartbeat status\");\n        }\n\n        if (msg.retain === true) {\n            return reject(\"Retained heartbeat\");\n        }\n\n        messageType = \"heartbeat\";\n\n    } else if (parts[2] === \"status\") {\n\n        if (![\"ONLINE\", \"OFFLINE\"].includes(payload.status)) {\n            return reject(\"Invalid device status\");\n        }\n\n        messageType = \"device_status\";\n\n    } else {\n        return reject(\"Unsupported device topic\");\n    }\n\n} else {\n    return reject(\"Unsupported MQTT topic\");\n}\n\n\nmsg.messageType = messageType;\nmsg.receivedAt = Date.now();\nmsg.validated = true;\n\nreturn [msg, null];\n",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 260,
+        "wires": [
+            [
+                "9d163ac52b388b61",
+                "db18abb382a5fa5c"
+            ],
+            [
+                "69685443a6ef5e15"
+            ]
+        ]
+    },
+    {
+        "id": "9d163ac52b388b61",
+        "type": "debug",
+        "z": "ac43302f78ec1169",
+        "name": "Valid MQTT Message",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 920,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "69685443a6ef5e15",
+        "type": "debug",
+        "z": "ac43302f78ec1169",
+        "name": "Rejected MQTT Message",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 930,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "1fd109c612faac4c",
+        "type": "catch",
+        "z": "ac43302f78ec1169",
+        "name": "Catch JSON Parsing Errors",
+        "scope": [
+            "b4909baf8841ee9e"
+        ],
+        "uncaught": false,
+        "x": 440,
+        "y": 440,
+        "wires": [
+            [
+                "c2b99aad69b53c2b"
+            ]
+        ]
+    },
+    {
+        "id": "c2b99aad69b53c2b",
+        "type": "debug",
+        "z": "ac43302f78ec1169",
+        "name": "Malformed JSON Error",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 700,
+        "y": 440,
+        "wires": []
+    },
+    {
+        "id": "db18abb382a5fa5c",
+        "type": "link out",
+        "z": "ac43302f78ec1169",
+        "name": "To State Management",
+        "mode": "link",
+        "links": [
+            "a640c63232efdce8"
+        ],
+        "x": 875,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "d5475b1019acec69",
+        "type": "status",
+        "z": "ac43302f78ec1169",
+        "name": "Broker Connection Monitor",
+        "scope": [
+            "4163610fb17f994a"
+        ],
+        "x": 650,
+        "y": 320,
+        "wires": [
+            [
+                "db18abb382a5fa5c"
+            ]
+        ]
+    },
+    {
+        "id": "a640c63232efdce8",
+        "type": "link in",
+        "z": "2df7db6c881e1296",
+        "name": "Validated MQTT Input",
+        "links": [
+            "db18abb382a5fa5c"
+        ],
+        "x": 265,
+        "y": 160,
+        "wires": [
+            [
+                "968e5d5db3b39e21"
+            ]
+        ]
+    },
+    {
+        "id": "968e5d5db3b39e21",
+        "type": "function",
+        "z": "2df7db6c881e1296",
+        "name": "Central State Manager",
+        "func": "\nconst DEVICE_TIMEOUT_MS = 30000;\nconst SEAT_TIMEOUT_MS = 30000;\nconst SNAPSHOT_INTERVAL_MS = 30000;\n\nconst seats = context.get(\"seats\");\nconst devices = context.get(\"devices\");\n\nlet brokerConnected = context.get(\"brokerConnected\");\nlet lastPeriodicSnapshotAt =\n    context.get(\"lastPeriodicSnapshotAt\") ?? null;\n\nconst now = Date.now();\nconst changes = [];\nconst deviceChanges = [];\n\nlet forceSnapshot = false;\n\n\n\nfunction updateSeat(seat, newStatus) {\n    if (seat.status === newStatus) {\n        return;\n    }\n\n    changes.push({\n        seatId: seat.seatId,\n        previousStatus: seat.status,\n        newStatus: newStatus,\n        changedAt: now\n    });\n\n    seat.status = newStatus;\n    seat.lastChangedAt = now;\n}\n\nfunction updateDevice(device, newStatus) {\n    if (device.status === newStatus) {\n        return;\n    }\n\n    deviceChanges.push({\n        deviceId: device.deviceId,\n        previousStatus: device.status,\n        newStatus: newStatus,\n        changedAt: now\n    });\n\n    device.status = newStatus;\n    device.lastChangedAt = now;\n}\n\nfunction invalidateDeviceSeats(deviceId) {\n    for (const seat of Object.values(seats)) {\n        if (seat.deviceId === deviceId) {\n            updateSeat(seat, \"UNKNOWN\");\n            seat.lastSeenAt = null;\n        }\n    }\n}\n\nfunction markDeviceOffline(device) {\n    updateDevice(device, \"OFFLINE\");\n\n    device.lastHeartbeatAt = null;\n    device.lastSeenAt = null;\n\n    invalidateDeviceSeats(device.deviceId);\n}\n\nfunction hasFreshHeartbeat(device) {\n    return (\n        device.status === \"ONLINE\" &&\n        device.lastHeartbeatAt !== null &&\n        now - device.lastHeartbeatAt < DEVICE_TIMEOUT_MS\n    );\n}\n\n\n\nif (\n    msg.status &&\n    msg.status.source &&\n    msg.status.source.type === \"mqtt in\"\n) {\n    const status = String(\n        msg.status.text || \"\"\n    ).toLowerCase();\n\n    if (\n        status === \"connected\" ||\n        status === \"node-red:common.status.connected\"\n    ) {\n        if (brokerConnected !== true) {\n            brokerConnected = true;\n            forceSnapshot = true;\n        }\n\n    } else if (\n        [\"disconnected\", \"connecting\",\n            \"connection failed\"].includes(status) ||\n        msg.status.fill === \"red\" ||\n        msg.status.fill === \"yellow\"\n    ) {\n        if (brokerConnected !== false) {\n            brokerConnected = false;\n\n            for (const device of Object.values(devices)) {\n                markDeviceOffline(device);\n            }\n\n            forceSnapshot = true;\n        }\n\n    } else {\n        return null;\n    }\n}\n\n\n\nelse if (msg.topic === \"system/tick\") {\n\n    for (const device of Object.values(devices)) {\n\n        if (\n            device.status === \"ONLINE\" &&\n            !hasFreshHeartbeat(device)\n        ) {\n            markDeviceOffline(device);\n        }\n    }\n\n    for (const seat of Object.values(seats)) {\n\n        if (\n            seat.status !== \"UNKNOWN\" &&\n            seat.lastSeenAt !== null &&\n            now - seat.lastSeenAt >= SEAT_TIMEOUT_MS\n        ) {\n            updateSeat(seat, \"UNKNOWN\");\n            seat.lastSeenAt = null;\n        }\n    }\n}\n\n\n\nelse {\n\n    if (msg.validated !== true) {\n        return null;\n    }\n\n    const data = msg.payload;\n    const device = devices[data.deviceId];\n\n    if (!device) {\n        node.warn(\"Unknown device\");\n        return null;\n    }\n\n    if (brokerConnected === false) {\n        return null;\n    }\n\n    switch (msg.messageType) {\n\n        case \"seat_fault\": {\n            const seat = seats[data.seatId];\n\n            if (!seat ||\n                seat.deviceId !== data.deviceId ||\n                msg.retain === true) {\n                return null;\n            }\n\n            updateSeat(seat, \"UNKNOWN\");\n            seat.lastSeenAt = null;\n            break;\n        }\n\n        case \"seat\": {\n            const seat = seats[data.seatId];\n\n            if (\n                !seat ||\n                seat.deviceId !== data.deviceId ||\n                msg.retain === true\n            ) {\n                return null;\n            }\n\n           \n            if (!hasFreshHeartbeat(device)) {\n\n                if (device.status === \"ONLINE\") {\n                    markDeviceOffline(device);\n                }\n\n                break;\n            }\n\n            seat.lastSeenAt = now;\n            device.lastSeenAt = now;\n\n            updateSeat(seat, data.status);\n\n            break;\n        }\n\n        case \"heartbeat\": {\n            if (msg.retain === true) {\n                return null;\n            }\n\n         \n            if (\n                device.status === \"ONLINE\" &&\n                !hasFreshHeartbeat(device)\n            ) {\n                markDeviceOffline(device);\n            }\n\n            device.lastHeartbeatAt = now;\n            device.lastSeenAt = now;\n\n            updateDevice(device, \"ONLINE\");\n\n            break;\n        }\n\n        case \"device_status\": {\n            if (data.status === \"OFFLINE\") {\n                markDeviceOffline(device);\n            }\n\n           \n\n            break;\n        }\n\n        default:\n            return null;\n    }\n}\n\n\ncontext.set(\"seats\", seats);\ncontext.set(\"devices\", devices);\ncontext.set(\"brokerConnected\", brokerConnected);\n\n\nconst snapshot = Object.values(seats).map(seat => ({\n    seatId: seat.seatId,\n    status: seat.status\n}));\n\nconst available = snapshot.filter(\n    seat => seat.status === \"AVAILABLE\"\n).length;\n\nconst occupied = snapshot.filter(\n    seat => seat.status === \"OCCUPIED\"\n).length;\n\nconst unknown = snapshot.filter(\n    seat => seat.status === \"UNKNOWN\"\n).length;\n\n\n\nnode.status({\n    fill: brokerConnected === false\n        ? \"red\"\n        : unknown > 0\n            ? \"yellow\"\n            : \"green\",\n\n    shape: \"dot\",\n\n    text: brokerConnected === false\n        ? \"Broker disconnected\"\n        : `A:${available} O:${occupied} U:${unknown}`\n});\n\n\nconst periodicSnapshot =\n    lastPeriodicSnapshotAt === null ||\n    now - lastPeriodicSnapshotAt >= SNAPSHOT_INTERVAL_MS;\n\nif (\n    changes.length === 0 &&\n    deviceChanges.length === 0 &&\n    !periodicSnapshot &&\n    !forceSnapshot\n) {\n    return null;\n}\n\nif (periodicSnapshot) {\n    context.set(\"lastPeriodicSnapshotAt\", now);\n}\n\ncontext.set(\"lastSnapshotAt\", now);\n\n\n\nreturn {\n    topic: \"seatsense/state/snapshot\",\n\n    payload: snapshot,\n\n    stateChanges: changes,\n    hasStateChange: changes.length > 0,\n\n    deviceChanges: deviceChanges,\n\n    deviceStates: Object.values(devices).map(device => ({\n        ...device\n    })),\n\n    brokerConnected: brokerConnected,\n\n    snapshotAt: now,\n\n    periodicSnapshot: periodicSnapshot\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "const seats = {};\n\nfor (let i = 1; i <= 8; i++) {\n    const seatId = `S${i}`;\n\n    seats[seatId] = {\n        seatId: seatId,\n        deviceId: \"ESP32-0\" + Math.ceil(i / 2),\n        zone: i <= 4 ? \"A\" : \"B\",\n        status: \"UNKNOWN\",\n        lastSeenAt: null,\n        lastChangedAt: null\n    };\n}\n\nconst devices = {};\n\nfor (let i = 1; i <= 4; i++) {\n    const deviceId = \"ESP32-0\" + i;\n\n    devices[deviceId] = {\n        deviceId,\n        status: \"UNKNOWN\",\n        lastHeartbeatAt: null,\n        lastSeenAt: null,\n        lastChangedAt: null\n    };\n}\n\ncontext.set(\"seats\", seats);\ncontext.set(\"devices\", devices);\ncontext.set(\"brokerConnected\", null);\ncontext.set(\"lastSnapshotAt\", null);\ncontext.set(\"lastPeriodicSnapshotAt\", null);\n\nnode.status({\n    fill: \"grey\",\n    shape: \"ring\",\n    text: \"Waiting for MQTT data\"\n});",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 220,
+        "wires": [
+            [
+                "0add475d6a9649cc",
+                "bafe98c014d23001"
+            ]
+        ]
+    },
+    {
+        "id": "0add475d6a9649cc",
+        "type": "debug",
+        "z": "2df7db6c881e1296",
+        "name": "Current Seat Snapshot",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 700,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "d236e10ad551071b",
+        "type": "inject",
+        "z": "2df7db6c881e1296",
+        "name": "Failure Detection Timer",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "1",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "system/tick",
+        "payload": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 280,
+        "wires": [
+            [
+                "968e5d5db3b39e21"
+            ]
+        ]
+    },
+    {
+        "id": "4f9296ae896fe6f0",
+        "type": "tab",
+        "label": "SeatSense - Smart Automation",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "ce9118341db006f6",
+        "type": "tab",
+        "label": "SeatSense - Database",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "ed2d53c1bacfacda",
+        "type": "ui-base",
+        "name": "My Dashboard",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false,
+        "allowDebugView": true
+    },
+    {
+        "id": "6f3ab08e78b1975b",
+        "type": "ui-theme",
+        "name": "Default Theme",
+        "colors": {
+            "surface": "#fcfcfd",
+            "primary": "#0d74ce",
+            "bgPage": "#f9f9fb",
+            "groupBg": "#ffffff",
+            "groupOutline": "#d9d9e0"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "d2623968078297f9",
+        "type": "ui-page",
+        "name": "Page 1",
+        "ui": "ed2d53c1bacfacda",
+        "path": "/page1",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "6f3ab08e78b1975b",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": 0,
+                "cols": 3
+            },
+            {
+                "name": "Tablet",
+                "px": 576,
+                "cols": 6
+            },
+            {
+                "name": "Small Desktop",
+                "px": 768,
+                "cols": 9
+            },
+            {
+                "name": "Desktop",
+                "px": 1024,
+                "cols": 12
+            }
+        ],
+        "tabs": [],
+        "untabbedGroups": "tabs",
+        "order": 2,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "4c2d3b041c93dd5c",
+        "type": "ui-group",
+        "name": "Group 1",
+        "page": "d2623968078297f9",
+        "width": "12",
+        "height": 1,
+        "order": 1,
+        "showTitle": false,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "73c53eb7a1b01554",
+        "type": "sqlitedb",
+        "db": "./data/seatsense.db",
+        "mode": "RWC",
+        "ext": false
+    },
+    {
+        "id": "d2411ba789849b87",
+        "type": "ui-page",
+        "name": "Admin Dashboard",
+        "ui": "ed2d53c1bacfacda",
+        "path": "/admin",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "6f3ab08e78b1975b",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "tabs": [],
+        "untabbedGroups": "tabs",
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "dd444a973ba0d394",
+        "type": "ui-group",
+        "name": "Management Analytics",
+        "page": "d2411ba789849b87",
+        "width": "12",
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "125699abf1186bae",
+        "type": "debug",
+        "z": "4f9296ae896fe6f0",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 660,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "fcda3ef32e0c4c7a",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Calculate Seat Occupancy",
+        "func": "\nlet seats = msg.payload;\n\nlet total = seats.length;\n\nlet available = seats.filter(\n    s => s.status === \"AVAILABLE\"\n).length;\n\nlet occupied = seats.filter(\n    s => s.status === \"OCCUPIED\"\n).length;\n\nlet unknown = total - available - occupied;\n\nlet occupancy = (occupied / total) * 100;\n\nmsg.payload = {\n    total: total,\n    available: available,\n    occupied: occupied,\n    unknown: unknown,\n    occupancy: occupancy,\n    seats: seats\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 100,
+        "wires": [
+            [
+                "125699abf1186bae",
+                "de2ee968c197a047"
+            ]
+        ]
+    },
+    {
+        "id": "8b75dd88881d6fc5",
+        "type": "inject",
+        "z": "4f9296ae896fe6f0",
+        "name": "Test 8 Seats",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "[   {\"seatId\":\"S1\",\"status\":\"AVAILABLE\"},   {\"seatId\":\"S2\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S3\",\"status\":\"AVAILABLE\"},   {\"seatId\":\"S4\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S5\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S6\",\"status\":\"AVAILABLE\"},   {\"seatId\":\"S7\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S8\",\"status\":\"AVAILABLE\"} ]",
+        "payloadType": "json",
+        "x": 90,
+        "y": 180,
+        "wires": [
+            []
+        ],
+        "d": true
+    },
+    {
+        "id": "de2ee968c197a047",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Smart Notifications",
+        "func": "let seats = msg.payload.seats;\n\nlet previous = context.get(\"previousSeats\") || {};\n\nmsg.payload.previousSeatStates = {...previous};\n\nlet released = { A: [], B: [] };\n\nfor (let seat of seats) {\n\n    if (\n        previous[seat.seatId] === \"OCCUPIED\" &&\n        seat.status === \"AVAILABLE\"\n    ) {\n\n        let zone =\n            Number(seat.seatId.slice(1)) <= 4\n            ? \"A\" : \"B\";\n\n        released[zone].push(seat.seatId);\n    }\n\n    previous[seat.seatId] = seat.status;\n}\n\ncontext.set(\"previousSeats\", previous);\n\nmsg.payload.notifications = [\"A\", \"B\"]\n    .filter(z => released[z].length > 0)\n    .map(z => ({\n        zone: z,\n        seats: released[z]\n    }));\n\nmsg.payload.notificationAt = Date.now();\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 260,
+        "wires": [
+            [
+                "a4e33e236b18826c",
+                "2f64a716ef7a3ee9"
+            ]
+        ]
+    },
+    {
+        "id": "a4e33e236b18826c",
+        "type": "debug",
+        "z": "4f9296ae896fe6f0",
+        "name": "Notification Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 650,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "96a75b6baa606bd5",
+        "type": "inject",
+        "z": "4f9296ae896fe6f0",
+        "name": "Test Seat 2 Released",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "[   {\"seatId\":\"S1\",\"status\":\"AVAILABLE\"},   {\"seatId\":\"S2\",\"status\":\"AVAILABLE\"},   {\"seatId\":\"S3\",\"status\":\"AVAILABLE\"},   {\"seatId\":\"S4\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S5\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S6\",\"status\":\"AVAILABLE\"},   {\"seatId\":\"S7\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S8\",\"status\":\"AVAILABLE\"} ]",
+        "payloadType": "json",
+        "x": 120,
+        "y": 220,
+        "wires": [
+            []
+        ],
+        "d": true
+    },
+    {
+        "id": "2f64a716ef7a3ee9",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Zone Recommendation",
+        "func": "let seats = msg.payload.seats;\n\nlet zones = [\n    {\n        name: \"Zone A\",\n        ids: [\"S1\", \"S2\", \"S3\", \"S4\"]\n    },\n    {\n        name: \"Zone B\",\n        ids: [\"S5\", \"S6\", \"S7\", \"S8\"]\n    }\n];\n\nlet results = zones.map(zone => {\n\n    let zoneSeats = seats.filter(\n        s => zone.ids.includes(s.seatId)\n    );\n\n    return {\n        name: zone.name,\n        available: zoneSeats.filter(\n            s => s.status === \"AVAILABLE\"\n        ).length,\n        occupied: zoneSeats.filter(\n            s => s.status === \"OCCUPIED\"\n        ).length\n    };\n});\n\nlet maxAvailable = Math.max(\n    ...results.map(z => z.available)\n);\n\nlet recommended = results.filter(\n    z => z.available === maxAvailable\n    && z.available > 0\n);\n\nmsg.payload.zones = results;\n\nmsg.payload.recommendation =\n    recommended.length > 0\n    ? recommended.map(z => z.name).join(\" / \")\n    : \"No confirmed available seats\";\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 240,
+        "wires": [
+            [
+                "fe5a6adfda537ad5",
+                "016cb1fe474689e4"
+            ]
+        ]
+    },
+    {
+        "id": "fe5a6adfda537ad5",
+        "type": "debug",
+        "z": "4f9296ae896fe6f0",
+        "name": "Recommendation Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 690,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "016cb1fe474689e4",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Zone Full Detection",
+        "func": "let zones = msg.payload.zones;\n\nlet previous = context.get(\"previousZones\") || {};\n\nlet zoneAlerts = [];\n\nfor (let zone of zones) {\n\n    zone.capacity = 4;\n\n    zone.unknown = zone.capacity -\n        zone.occupied - zone.available;\n\n    if (zone.occupied === zone.capacity) {\n        zone.status = \"FULL\";\n    }\n    else if (zone.available > 0) {\n        zone.status = \"AVAILABLE\";\n    }\n    else {\n        zone.status = \"UNKNOWN\";\n    }\n\n    if (\n        zone.status === \"FULL\" &&\n        previous[zone.name] !== \"FULL\"\n    ) {\n        zoneAlerts.push(\n            zone.name + \" is now full!\"\n        );\n    }\n\n    previous[zone.name] = zone.status;\n}\n\ncontext.set(\"previousZones\", previous);\n\nmsg.payload.zoneAlerts = zoneAlerts;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 670,
+        "y": 400,
+        "wires": [
+            [
+                "49b2238a3ad83d34",
+                "12867733ed57b3c0",
+                "33a3b43cc54e2a50",
+                "8ba659c52b8cda59"
+            ]
+        ]
+    },
+    {
+        "id": "49b2238a3ad83d34",
+        "type": "debug",
+        "z": "4f9296ae896fe6f0",
+        "name": "Zone Alert Results",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 690,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "20dda85584d65dbe",
+        "type": "inject",
+        "z": "4f9296ae896fe6f0",
+        "name": "Test Zone A Full",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "[   {\"seatId\":\"S1\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S2\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S3\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S4\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S5\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S6\",\"status\":\"AVAILABLE\"},   {\"seatId\":\"S7\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S8\",\"status\":\"AVAILABLE\"} ]",
+        "payloadType": "json",
+        "x": 100,
+        "y": 280,
+        "wires": [
+            []
+        ],
+        "d": true
+    },
+    {
+        "id": "12867733ed57b3c0",
+        "type": "ui-template",
+        "z": "4f9296ae896fe6f0",
+        "group": "4c2d3b041c93dd5c",
+        "page": "",
+        "ui": "",
+        "name": "SeatSense Student Dashboard",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": "\n<template>\n  <div class=\"ss-student\">\n\n    <h1>SeatSense</h1>\n    <p>Smart Campus Seat Finder</p>\n\n    <div v-if=\"msg && msg.payload && msg.payload.seats\">\n\n      <!-- Statistics -->\n\n      <div class=\"ss-stats\">\n\n        <div class=\"ss-stat\">\n          <span>Total Seats</span>\n          <h2>{{ msg.payload.total }}</h2>\n        </div>\n\n        <div class=\"ss-stat\">\n          <span>Available</span>\n          <h2 style=\"color:#16a34a\">\n            {{ msg.payload.available }}\n          </h2>\n        </div>\n\n        <div class=\"ss-stat\">\n          <span>Occupied</span>\n          <h2 style=\"color:#dc2626\">\n            {{ msg.payload.occupied }}\n          </h2>\n        </div>\n\n        <div class=\"ss-stat\">\n          <span>Occupancy</span>\n          <h2>{{ msg.payload.unknown === msg.payload.total ? 'N/A' : (msg.payload.unknown > 0 ? 'Min ' : '') + msg.payload.occupancy + '%' }}</h2>\n        </div>\n\n      </div>\n\n      <p v-if=\"msg.payload.unknown > 0\" class=\"ss-warning\">\n        {{ msg.payload.unknown }} seat(s) have unknown status.\n      </p>\n\n      <!-- Recommendation -->\n\n      <div class=\"ss-recommend\">\n        Recommended: {{ msg.payload.recommendation }}\n      </div>\n\n      <!-- Live Seat Map -->\n\n      <h2>Live Seat Map</h2>\n\n      <select v-model=\"zoneFilter\" class=\"ss-filter\">\n        <option value=\"All\">All Zones</option>\n        <option value=\"A\">Zone A</option>\n        <option value=\"B\">Zone B</option>\n      </select>\n\n      <div class=\"ss-map\">\n\n        <button\n          v-for=\"seat in filteredSeats\"\n          :key=\"seat.seatId\"\n          :class=\"['ss-seat', seat.status.toLowerCase(),\n                   { 'ss-selected': selectedId === seat.seatId }]\"\n          @click=\"selectedId = seat.seatId\">\n\n          <div style=\"font-size:30px\">🪑</div>\n          <strong>{{ seat.seatId }}</strong>\n\n          <small>\n            Zone {{ Number(seat.seatId.slice(1)) <= 4 ? 'A' : 'B' }}\n          </small>\n\n          <small>{{ seat.status }}</small>\n\n        </button>\n\n      </div>\n\n      <div class=\"ss-legend\">\n        <span>🟢 Available</span>\n        <span>🔴 Occupied</span>\n        <span>⚪ Unknown</span>\n      </div>\n\n      <div v-if=\"selectedSeat\" class=\"ss-detail\">\n        Selected seat: {{ selectedSeat.seatId }}\n        — {{ selectedSeat.status }}\n      </div>\n\n      <!-- Personal Seat Request -->\n\n      <section class=\"ss-request\">\n\n        <h2>Find My Seat</h2>\n\n        <p>\n          Customize your seat preferences and receive\n          personalized availability alerts.\n        </p>\n\n        <label>What are you looking for?</label>\n\n        <select\n          v-model=\"requestMode\"\n          @change=\"clearAlert\"\n          class=\"ss-filter\">\n\n          <option value=\"any\">\n            Any available seat\n          </option>\n\n          <option value=\"specific\">\n            A specific seat\n          </option>\n\n          <option value=\"group\">\n            Seats for me and my friends\n          </option>\n\n        </select>\n\n        <!-- Specific Seat -->\n\n        <div v-if=\"requestMode === 'specific'\">\n\n          <label>Preferred Seat</label>\n\n          <select\n            v-model=\"preferredSeat\"\n            @change=\"clearAlert\"\n            class=\"ss-filter\">\n\n            <option\n              v-for=\"n in 8\"\n              :key=\"n\"\n              :value=\"'S'+n\">\n\n              Seat {{ 'S'+n }}\n\n            </option>\n\n          </select>\n\n        </div>\n\n        <!-- Preferred Zone -->\n\n        <div v-else>\n\n          <label>Preferred Zone</label>\n\n          <select\n            v-model=\"preferredZone\"\n            @change=\"clearAlert\"\n            class=\"ss-filter\">\n\n            <option value=\"All\">Any Zone</option>\n            <option value=\"A\">Zone A</option>\n            <option value=\"B\">Zone B</option>\n\n          </select>\n\n        </div>\n\n        <!-- Group Seats -->\n\n        <div v-if=\"requestMode === 'group'\">\n\n          <label>Number of Seats</label>\n\n          <select\n            v-model.number=\"groupSize\"\n            @change=\"clearAlert\"\n            class=\"ss-filter\">\n\n            <option :value=\"2\">2 Seats</option>\n            <option :value=\"3\">3 Seats</option>\n            <option :value=\"4\">4 Seats</option>\n\n          </select>\n\n          <label class=\"ss-checkbox\">\n\n            <input\n              type=\"checkbox\"\n              v-model=\"adjacent\"\n              @change=\"clearAlert\">\n\n            Seats must be next to each other\n\n          </label>\n\n        </div>\n\n        <!-- Notification Schedule -->\n\n        <h3>Notification Schedule</h3>\n\n        <div class=\"ss-time-grid\">\n\n          <div>\n\n            <label>From</label>\n\n            <input\n              type=\"time\"\n              v-model=\"startTime\"\n              @change=\"clearAlert\"\n              class=\"ss-filter\">\n\n          </div>\n\n          <div>\n\n            <label>Until</label>\n\n            <input\n              type=\"time\"\n              v-model=\"endTime\"\n              @change=\"clearAlert\"\n              class=\"ss-filter\">\n\n          </div>\n\n        </div>\n\n        <label class=\"ss-checkbox\">\n\n          <input\n            type=\"checkbox\"\n            v-model=\"notificationsEnabled\"\n            @change=\"clearAlert\">\n\n          Enable Personal Alerts\n\n        </label>\n\n        <!-- Current Matches -->\n\n        <div\n          v-if=\"currentMatches.length\"\n          class=\"ss-notice\">\n\n          <strong>Available Now</strong>\n\n          <p>{{ formatMatches(currentMatches) }}</p>\n\n        </div>\n\n        <div v-else class=\"ss-warning\">\n          No seats currently match your request.\n        </div>\n\n        <!-- Personal Notifications -->\n<div class=\"ss-detail\">\n\n  <h3>Email Subscription (Demo)</h3>\n  <p>Demo only: use demo.student@example.invalid. Email previews appear in Node-RED Debug; no email is sent.</p>\n\n  <label>Email Address</label>\n\n  <input\n    type=\"email\"\n    v-model=\"subscriptionEmail\"\n    placeholder=\"demo.student@example.invalid\"\n    class=\"ss-filter\">\n\n  <label class=\"ss-checkbox\">\n\n    <input\n      type=\"checkbox\"\n      v-model=\"emailAlertsEnabled\">\n\n    Receive seat availability alerts by email\n\n  </label>\n\n  <button\n    class=\"ss-save-button\"\n    @click=\"saveSubscription\">\n\n    Save My Subscription\n\n  </button>\n\n  <p v-if=\"subscriptionStatus\">\n    {{ subscriptionStatus }}\n  </p>\n\n</div>\n        <h3>Notifications</h3>\n\n        <div\n          v-if=\"notificationsEnabled && alertMessage\"\n          class=\"ss-notice\">\n\n          🔔 {{ alertMessage }}\n\n          <p><small>{{ alertTime }}</small></p>\n\n        </div>\n\n        <div\n          v-if=\"notificationsEnabled && zoneAlertMessage\"\n          class=\"ss-alert\">\n\n          ⚠️ {{ zoneAlertMessage }}\n\n          <p><small>{{ zoneAlertTime }}</small></p>\n\n        </div>\n\n        <p v-if=\"!notificationsEnabled\">\n          Personal alerts are disabled.\n        </p>\n\n        <p v-else-if=\"!alertMessage && !zoneAlertMessage\">\n          Waiting for matching seats during your selected hours.\n        </p>\n\n      </section>\n\n    </div>\n\n    <p v-else>Waiting for seat data...</p>\n\n  </div>\n</template>\n\n<script>\nexport default {\n\n  data() {\n    return {\n\n      zoneFilter: \"All\",\n      selectedId: null,\n\n      requestMode: \"any\",\n      preferredSeat: \"S1\",\n      preferredZone: \"All\",\n      groupSize: 2,\n      adjacent: true,\n\n      startTime: \"08:00\",\n      endTime: \"18:00\",\n\n      notificationsEnabled: false,\n      subscriptionEmail: \"\",\nemailAlertsEnabled: false,\nsubscriptionStatus: \"\",\n\n      alertMessage: \"\",\n      alertTime: \"\",\n\n      zoneAlertMessage: \"\",\n      zoneAlertTime: \"\"\n\n    };\n  },\n\n  computed: {\n\n    filteredSeats() {\n\n      let seats = this.msg?.payload?.seats || [];\n\n      if (this.zoneFilter === \"A\") {\n\n        return seats.filter(\n          s => Number(s.seatId.slice(1)) <= 4\n        );\n\n      }\n\n      if (this.zoneFilter === \"B\") {\n\n        return seats.filter(\n          s => Number(s.seatId.slice(1)) > 4\n        );\n\n      }\n\n      return seats;\n\n    },\n\n    selectedSeat() {\n\n      let seats = this.msg?.payload?.seats || [];\n\n      return seats.find(\n        s => s.seatId === this.selectedId\n      );\n\n    },\n\n    currentMatches() {\n\n      return this.findMatches(\n        this.msg?.payload?.seats || []\n      );\n\n    }\n\n  },\n\n  watch: {\n\n    msg(newMsg) {\n\n      if (!this.notificationsEnabled) return;\n\n      let payload = newMsg?.payload;\n\n      if (!payload?.seats) return;\n\n      let eventTime = payload.notificationAt;\n\n      if (\n        !eventTime ||\n        !this.isWithinSchedule(eventTime)\n      ) {\n        return;\n      }\n\n      // Filter zone capacity alerts\n\n      let targetZone = this.preferredZone;\n\n      if (this.requestMode === \"specific\") {\n\n        targetZone =\n          Number(this.preferredSeat.slice(1)) <= 4\n          ? \"A\" : \"B\";\n\n      }\n\n      let zoneAlerts = (payload.zoneAlerts || [])\n        .filter(alert =>\n          targetZone === \"All\" ||\n          alert.startsWith(\"Zone \" + targetZone)\n        );\n\n      if (zoneAlerts.length > 0) {\n\n        this.zoneAlertMessage =\n          zoneAlerts.join(\" | \");\n\n        this.zoneAlertTime =\n          new Date(eventTime).toLocaleTimeString();\n\n      }\n\n      // Compare current and previous seat states\n\n      let previous =\n        payload.previousSeatStates || {};\n\n      if (Object.keys(previous).length === 0) {\n        return;\n      }\n\n      let previousSeats = payload.seats.map(s => ({\n\n        seatId: s.seatId,\n        status: previous[s.seatId] || \"UNKNOWN\"\n\n      }));\n\n      let oldMatches =\n        this.findMatches(previousSeats);\n\n      let newMatches =\n        this.findMatches(payload.seats);\n\n      let oldKeys = oldMatches.map(\n        group => group.join(\",\")\n      );\n\n      let fresh = newMatches.filter(\n        group => !oldKeys.includes(group.join(\",\"))\n      );\n\n      if (fresh.length > 0) {\n\n        this.alertMessage =\n          \"Seats matching your request are now available: \"\n          + this.formatMatches(fresh);\n\n        this.alertTime =\n          new Date(eventTime).toLocaleTimeString();\n\n      }\n\n    }\n\n  },\n\n  methods: {\n    saveSubscription() {\n\n    let email = this.subscriptionEmail\n        .trim().toLowerCase();\n\n    if (\n        email !== \"demo.student@example.invalid\"\n    ) {\n        this.subscriptionStatus =\n            \"Use demo.student@example.invalid for this demo.\";\n        return;\n    }\n\n    if (!this.startTime || !this.endTime) {\n\n        this.subscriptionStatus =\n            \"Please select your notification hours.\";\n\n        return;\n    }\n\n    this.send({\n\n        topic: \"subscription/save\",\n\n        payload: {\n\n            email: email,\n\n            request_mode: this.requestMode,\n\n            preferred_seat: this.preferredSeat,\n\n            preferred_zone: this.preferredZone,\n\n            group_size: this.groupSize,\n\n            adjacent: this.adjacent ? 1 : 0,\n\n            start_time: this.startTime,\n\n            end_time: this.endTime,\n\n            timezone: Intl.DateTimeFormat()\n                .resolvedOptions().timeZone,\n\n            enabled: this.emailAlertsEnabled ? 1 : 0\n\n        }\n\n    });\n\n    this.subscriptionStatus =\n        \"Subscription request submitted.\";\n\n},\n\n    clearAlert() {\n\n      this.alertMessage = \"\";\n      this.alertTime = \"\";\n\n      this.zoneAlertMessage = \"\";\n      this.zoneAlertTime = \"\";\n\n    },\n\n    isWithinSchedule(timestamp) {\n\n      if (!this.startTime || !this.endTime) {\n        return false;\n      }\n\n      let minutes = time => {\n\n        let [h,m] = time.split(\":\").map(Number);\n\n        return h * 60 + m;\n\n      };\n\n      let now = new Date(timestamp);\n\n      let current =\n        now.getHours() * 60 + now.getMinutes();\n\n      let start = minutes(this.startTime);\n\n      let end = minutes(this.endTime);\n\n      if (start === end) return true;\n\n      if (start < end) {\n\n        return current >= start && current < end;\n\n      }\n\n      return current >= start || current < end;\n\n    },\n\n    findMatches(seats) {\n\n      let available = new Set(\n\n        seats\n          .filter(s => s.status === \"AVAILABLE\")\n          .map(s => s.seatId)\n\n      );\n\n      let zones = {\n\n        A: [\"S1\",\"S2\",\"S3\",\"S4\"],\n\n        B: [\"S5\",\"S6\",\"S7\",\"S8\"]\n\n      };\n\n      let results = [];\n\n      // Specific seat\n\n      if (this.requestMode === \"specific\") {\n\n        return available.has(this.preferredSeat)\n\n          ? [[this.preferredSeat]]\n\n          : [];\n\n      }\n\n      let selectedZones =\n\n        this.preferredZone === \"All\"\n\n        ? [\"A\",\"B\"]\n\n        : [this.preferredZone];\n\n      for (let zone of selectedZones) {\n\n        let ids = zones[zone];\n\n        // Any available seat\n\n        if (this.requestMode === \"any\") {\n\n          for (let id of ids) {\n\n            if (available.has(id)) {\n\n              results.push([id]);\n\n            }\n\n          }\n\n        }\n\n        // Adjacent group seats\n\n        else if (this.adjacent) {\n\n          for (\n            let i = 0;\n            i <= ids.length - this.groupSize;\n            i++\n          ) {\n\n            let group = ids.slice(\n              i,\n              i + this.groupSize\n            );\n\n            if (group.every(\n              id => available.has(id)\n            )) {\n\n              results.push(group);\n\n            }\n\n          }\n\n        }\n\n        // Non-adjacent seats within the same zone\n\n        else {\n\n          let free = ids.filter(\n            id => available.has(id)\n          );\n\n          let choose = (start, group) => {\n\n            if (group.length === this.groupSize) {\n\n              results.push([...group]);\n\n              return;\n\n            }\n\n            for (let i=start; i<free.length; i++) {\n\n              choose(i+1,[...group,free[i]]);\n\n            }\n\n          };\n\n          choose(0, []);\n\n        }\n\n      }\n\n      return results;\n\n    },\n\n    formatMatches(matches) {\n\n      return matches\n        .map(group => group.join(\", \"))\n        .join(\" | \");\n\n    }\n\n  }\n\n};\n</script>\n\n<style>\n\n.ss-student {\n  padding:22px;\n  background:#f5f8fc;\n  color:#17243a;\n  border-radius:16px;\n  font-family:Arial,sans-serif;\n  max-width:1200px;\n  margin:0 auto;\n}\n\n.ss-student h1 {\n  color:#173d62;\n  font-size:32px;\n}\n\n.ss-student h2 {\n  margin:16px 0;\n}\n\n.ss-stats {\n  display:grid;\n  grid-template-columns:repeat(2,minmax(0,1fr));\n  gap:12px;\n  margin:20px 0;\n}\n\n.ss-stat {\n  background:white;\n  border:1px solid #dbe4ec;\n  padding:16px;\n  border-radius:12px;\n}\n\n.ss-stat h2 {\n  margin:8px 0;\n  font-size:28px;\n}\n\n.ss-recommend {\n  background:#d9f5e6;\n  color:#166534;\n  padding:15px;\n  border-radius:10px;\n  margin-bottom:24px;\n  font-weight:bold;\n}\n\n.ss-map {\n  display:grid;\n  grid-template-columns:repeat(2,minmax(0,1fr));\n  gap:12px;\n  margin:16px 0;\n}\n\n.ss-seat {\n  padding:15px;\n  border-radius:12px;\n  cursor:pointer;\n  display:flex;\n  flex-direction:column;\n  align-items:center;\n  gap:5px;\n}\n\n.ss-seat.available {\n  background:#dcfce7;\n  color:#166534;\n  border:2px solid #22c55e;\n}\n\n.ss-seat.occupied {\n  background:#fee2e2;\n  color:#991b1b;\n  border:2px solid #ef4444;\n}\n\n.ss-seat.unknown {\n  background:#e5e7eb;\n  color:#475569;\n  border:2px solid #94a3b8;\n}\n\n.ss-seat.ss-selected {\n  outline:3px solid #2563eb;\n  outline-offset:2px;\n}\n\n.ss-legend {\n  display:flex;\n  flex-wrap:wrap;\n  gap:15px;\n  font-size:14px;\n  margin:12px 0;\n}\n\n.ss-filter {\n  background:white;\n  color:#17243a;\n  padding:12px;\n  border:1px solid #cbd5e1;\n  border-radius:8px;\n  margin:8px 0 14px;\n  width:100%;\n  box-sizing:border-box;\n}\n\n.ss-notice,\n.ss-alert,\n.ss-detail,\n.ss-warning {\n  padding:12px;\n  margin:10px 0;\n  border-radius:8px;\n}\n\n.ss-notice {\n  background:#dcfce7;\n  color:#166534;\n}\n\n.ss-alert {\n  background:#fee2e2;\n  color:#991b1b;\n}\n\n.ss-detail {\n  background:#e0edff;\n}\n\n.ss-warning {\n  background:#fef3c7;\n  color:#92400e;\n}\n\n.ss-request {\n  margin-top:25px;\n  background:white;\n  border:1px solid #dbe4ec;\n  padding:22px;\n  border-radius:14px;\n}\n\n.ss-request h2 {\n  color:#173d62;\n}\n\n.ss-request label {\n  display:block;\n  font-weight:600;\n  margin-top:14px;\n}\n\n.ss-request h3 {\n  margin:22px 0 8px;\n}\n\n.ss-checkbox {\n  display:flex !important;\n  gap:10px;\n  align-items:center;\n  margin:16px 0;\n  cursor:pointer;\n}\n\n.ss-checkbox input {\n  width:18px;\n  height:18px;\n  accent-color:#173d62;\n}\n\n.ss-time-grid {\n  display:grid;\n  grid-template-columns:repeat(2,minmax(0,1fr));\n  gap:12px;\n}\n\n@media (min-width:768px) {\n\n  .ss-stats {\n    grid-template-columns:repeat(4,minmax(0,1fr));\n  }\n\n  .ss-map {\n    grid-template-columns:repeat(4,minmax(0,1fr));\n  }\n\n}\n.ss-save-button {\n  background:#173d62;\n  color:white;\n  padding:14px 20px;\n  border-radius:10px;\n  border:none;\n  width:100%;\n  font-weight:bold;\n  font-size:15px;\n  cursor:pointer;\n  margin:15px 0;\n}\n\n.ss-save-button:hover {\n  background:#245783;\n}\n</style>\n",
+        "noerr": 0,
+        "storeOutMessages": true,
+        "passthru": false,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 670,
+        "y": 580,
+        "wires": [
+            [
+                "27648383bfe40160"
+            ]
+        ]
+    },
+    {
+        "id": "c4f23d6ea0e55beb",
+        "type": "inject",
+        "z": "4f9296ae896fe6f0",
+        "name": "Preview Test Email",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 420,
+        "y": 800,
+        "wires": [
+            [
+                "9ace8d5c1fd0fedb"
+            ]
+        ]
+    },
+    {
+        "id": "9ace8d5c1fd0fedb",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Prepare Email",
+        "func": "msg.to = \"demo.student@example.invalid\";\n\nmsg.topic = \"SeatSense - Test Notification\";\n\nmsg.payload = `\nDear Student,\n\nYour SeatSense email notification system\nhas generated this preview (no email sent).\n\nBest regards,\nSeatSense Team\n`;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 600,
+        "y": 800,
+        "wires": [
+            [
+                "8c8c9b2f18bbdc81"
+            ]
+        ]
+    },
+    {
+        "id": "83af14a6368493a9",
+        "type": "e-mail",
+        "z": "4f9296ae896fe6f0",
+        "server": "smtp.gmail.com",
+        "port": "465",
+        "authtype": "BASIC",
+        "saslformat": true,
+        "token": "oauth2Response.access_token",
+        "secure": true,
+        "tls": true,
+        "name": "",
+        "dname": "Send Gmail (disabled - demo)",
+        "x": 810,
+        "y": 800,
+        "wires": [],
+        "d": true
+    },
+    {
+        "id": "33a3b43cc54e2a50",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Load Active Subscriptions",
+        "func": "// Preserve current seat data\nmsg.seatSnapshot = msg.payload;\n\n// Retrieve active and verified subscriptions\nmsg.topic = `\nSELECT *\nFROM subscriptions\nWHERE enabled = 1\nAND verified = 1\nAND email = 'demo.student@example.invalid';\n`;\n\nmsg.payload = [];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 170,
+        "y": 880,
+        "wires": [
+            [
+                "d7f340ad9c2d262d"
+            ]
+        ]
+    },
+    {
+        "id": "d7f340ad9c2d262d",
+        "type": "sqlite",
+        "z": "4f9296ae896fe6f0",
+        "mydb": "73c53eb7a1b01554",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Get Active Students",
+        "x": 390,
+        "y": 880,
+        "wires": [
+            [
+                "aa0866a9063f5c25",
+                "5c3e56987c2b2b50"
+            ]
+        ]
+    },
+    {
+        "id": "aa0866a9063f5c25",
+        "type": "debug",
+        "z": "4f9296ae896fe6f0",
+        "name": "Active Students Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 610,
+        "y": 880,
+        "wires": []
+    },
+    {
+        "id": "5c3e56987c2b2b50",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Subscription Matching Engine",
+        "func": "\nlet students = msg.payload;\n\nlet snapshot = msg.seatSnapshot;\n\nlet seats = snapshot.seats;\n\nlet previous = snapshot.previousSeatStates || {};\n\nlet eventTime = snapshot.notificationAt;\n\n// No transition can be determined without a baseline\nif (!eventTime || Object.keys(previous).length === 0) {\n    return null;\n}\n\nlet oldSeats = seats.map(s => ({\n    seatId: s.seatId,\n    status: previous[s.seatId] || \"UNKNOWN\"\n}));\n\nlet zones = {\n    A: [\"S1\", \"S2\", \"S3\", \"S4\"],\n    B: [\"S5\", \"S6\", \"S7\", \"S8\"]\n};\n\n// Check the student's notification schedule\n\nfunction withinSchedule(student) {\n\n    try {\n\n        let parts = new Intl.DateTimeFormat(\"en-GB\", {\n            timeZone: student.timezone,\n            hour: \"2-digit\",\n            minute: \"2-digit\",\n            hourCycle: \"h23\"\n        }).formatToParts(new Date(eventTime));\n\n        let hour = Number(\n            parts.find(p => p.type === \"hour\").value\n        );\n\n        let minute = Number(\n            parts.find(p => p.type === \"minute\").value\n        );\n\n        let now = hour * 60 + minute;\n\n        function minutes(time) {\n            let [h, m] = time.split(\":\").map(Number);\n            return h * 60 + m;\n        }\n\n        let start = minutes(student.start_time);\n        let end = minutes(student.end_time);\n\n        if (start === end) return true;\n\n        if (start < end) {\n            return now >= start && now < end;\n        }\n\n        return now >= start || now < end;\n\n    } catch (error) {\n        node.warn(\"Invalid subscription schedule\");\n        return false;\n    }\n}\n\n// Find seats matching the request\n\nfunction findMatches(student, state) {\n\n    let available = new Set(\n        state\n            .filter(s => s.status === \"AVAILABLE\")\n            .map(s => s.seatId)\n    );\n\n    let results = [];\n\n    // Specific seat request\n\n    if (student.request_mode === \"specific\") {\n\n        return available.has(student.preferred_seat)\n            ? [[student.preferred_seat]]\n            : [];\n    }\n\n    let selectedZones =\n        student.preferred_zone === \"All\"\n        ? [\"A\", \"B\"]\n        : [student.preferred_zone];\n\n    for (let zone of selectedZones) {\n\n        let ids = zones[zone];\n\n        if (!ids) continue;\n\n        // Any available seat\n\n        if (student.request_mode === \"any\") {\n\n            for (let id of ids) {\n\n                if (available.has(id)) {\n                    results.push([id]);\n                }\n            }\n\n        }\n\n        // Group seat request\n\n        else if (student.request_mode === \"group\") {\n\n            let size = Number(student.group_size);\n\n            if (![2, 3, 4].includes(size)) continue;\n\n            if (student.adjacent === 1) {\n\n                for (let i = 0; i <= ids.length - size; i++) {\n\n                    let group = ids.slice(i, i + size);\n\n                    if (group.every(id => available.has(id))) {\n                        results.push(group);\n                    }\n                }\n\n            } else {\n\n                let free = ids.filter(\n                    id => available.has(id)\n                );\n\n                function choose(start, group) {\n\n                    if (group.length === size) {\n                        results.push([...group]);\n                        return;\n                    }\n\n                    for (let i = start; i < free.length; i++) {\n                        choose(i + 1, [...group, free[i]]);\n                    }\n                }\n\n                choose(0, []);\n            }\n        }\n    }\n\n    return results;\n}\n\n// Prepare notification emails\n\nlet emails = [];\n\nfor (let student of students) {\n\n    if (student.enabled !== 1 ||\n        student.verified !== 1) continue;\n\n    if (!withinSchedule(student)) continue;\n\n    let before = findMatches(student, oldSeats);\n    let current = findMatches(student, seats);\n\n    let oldKeys = before.map(g => g.join(\",\"));\n\n    let fresh = current.filter(\n        g => !oldKeys.includes(g.join(\",\"))\n    );\n\n    if (fresh.length === 0) continue;\n\n    let matches = fresh\n        .map(g => g.join(\", \"))\n        .join(\" | \");\n\n    emails.push({\n\n        to: student.email,\n\n        topic: \"SeatSense - Your Seats Are Available!\",\n\n        payload: `\nDear Student,\n\nWe found seats matching your preferences.\n\nRequested Zone: ${student.preferred_zone}\nAvailable Seats: ${matches}\nRequest Type: ${student.request_mode}\n\nPlease check the SeatSense Dashboard\nfor the latest availability.\n\nNote: Seats are not reserved.\n\nBest regards,\nSeatSense Team\n`\n    });\n}\n\nif (emails.length === 0) return null;\n\nreturn [emails];",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 130,
+        "y": 1100,
+        "wires": [
+            [
+                "8c8c9b2f18bbdc81"
+            ]
+        ]
+    },
+    {
+        "id": "8c8c9b2f18bbdc81",
+        "type": "debug",
+        "z": "4f9296ae896fe6f0",
+        "name": "Matched Email Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 480,
+        "y": 1100,
+        "wires": []
+    },
+    {
+        "id": "27648383bfe40160",
+        "type": "link out",
+        "z": "4f9296ae896fe6f0",
+        "name": "Save Student Request",
+        "mode": "link",
+        "links": [
+            "e5a9a50f52f84c74"
+        ],
+        "x": 565,
+        "y": 660,
+        "wires": []
+    },
+    {
+        "id": "8ba659c52b8cda59",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Prepare Seat History",
+        "func": "\nlet seats = msg.payload.seats;\n\nif (!Array.isArray(seats) || seats.length !== 8) {\n    node.error(\"Invalid seat snapshot\");\n    return null;\n}\n\nlet records = seats.map(seat => ({\n\n    seatId: seat.seatId,\n\n    zone: Number(seat.seatId.slice(1)) <= 4\n        ? \"A\" : \"B\",\n\n    status: seat.status\n\n}));\n\nmsg.params = {\n\n    $snapshot_id: msg._msgid,\n\n    $recorded_at:\n        msg.payload.notificationAt || Date.now(),\n\n    $seats: JSON.stringify(records)\n\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 940,
+        "y": 400,
+        "wires": [
+            [
+                "0ad348f81031679e"
+            ]
+        ]
+    },
+    {
+        "id": "0ad348f81031679e",
+        "type": "sqlite",
+        "z": "4f9296ae896fe6f0",
+        "mydb": "73c53eb7a1b01554",
+        "sqlquery": "prepared",
+        "sql": "INSERT OR IGNORE INTO seat_history (\n\n    snapshot_id,\n    seat_id,\n    zone,\n    status,\n    recorded_at\n\n)\n\nSELECT\n\n    $snapshot_id,\n\n    json_extract(value, '$.seatId'),\n\n    json_extract(value, '$.zone'),\n\n    json_extract(value, '$.status'),\n\n    $recorded_at\n\nFROM json_each($seats)\n\nRETURNING seat_id, zone, status, recorded_at;",
+        "name": "Save Seat History",
+        "x": 1150,
+        "y": 400,
+        "wires": [
+            [
+                "81e1c2a15c7266ef",
+                "9cbdfbb6da43df7a"
+            ]
+        ]
+    },
+    {
+        "id": "81e1c2a15c7266ef",
+        "type": "debug",
+        "z": "4f9296ae896fe6f0",
+        "name": "History Saved",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1360,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "9cbdfbb6da43df7a",
+        "type": "link out",
+        "z": "4f9296ae896fe6f0",
+        "name": "Refresh Admin Dashboard",
+        "mode": "link",
+        "links": [
+            "340328a9da9dbb68"
+        ],
+        "x": 1065,
+        "y": 720,
+        "wires": []
+    },
+    {
+        "id": "e35f0235b22debdf",
+        "type": "inject",
+        "z": "4f9296ae896fe6f0",
+        "name": "Test Unknown Seat",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "[   {\"seatId\":\"S1\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S2\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S3\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S4\",\"status\":\"UNKNOWN\"},   {\"seatId\":\"S5\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S6\",\"status\":\"AVAILABLE\"},   {\"seatId\":\"S7\",\"status\":\"OCCUPIED\"},   {\"seatId\":\"S8\",\"status\":\"AVAILABLE\"} ]",
+        "payloadType": "json",
+        "x": 110,
+        "y": 40,
+        "wires": [
+            []
+        ],
+        "d": true
+    },
+    {
+        "id": "41ac05202b83147c",
+        "type": "inject",
+        "z": "ce9118341db006f6",
+        "name": "Initialize Subscriptions",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 160,
+        "y": 160,
+        "wires": [
+            [
+                "0ece504a1c19cd3d"
+            ]
+        ]
+    },
+    {
+        "id": "0ece504a1c19cd3d",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Create Subscription Table",
+        "func": "msg.topic = `\nCREATE TABLE IF NOT EXISTS subscriptions (\n\n    email TEXT PRIMARY KEY,\n    request_mode TEXT NOT NULL,\n    preferred_seat TEXT,\n    preferred_zone TEXT,\n    group_size INTEGER,\n    adjacent INTEGER,\n    start_time TEXT NOT NULL,\n    end_time TEXT NOT NULL,\n    timezone TEXT NOT NULL,\n    enabled INTEGER DEFAULT 1,\n    verified INTEGER DEFAULT 0,\n    last_match_key TEXT,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL\n\n);\n`;\n\nmsg.payload = [];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 160,
+        "wires": [
+            [
+                "3abf6662f22c6356"
+            ]
+        ]
+    },
+    {
+        "id": "3abf6662f22c6356",
+        "type": "sqlite",
+        "z": "ce9118341db006f6",
+        "mydb": "73c53eb7a1b01554",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "SeatSense Database",
+        "x": 640,
+        "y": 200,
+        "wires": [
+            [
+                "7815d76523a646ec"
+            ]
+        ]
+    },
+    {
+        "id": "7815d76523a646ec",
+        "type": "debug",
+        "z": "ce9118341db006f6",
+        "name": "Database Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 670,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "96865ea6bd17634c",
+        "type": "inject",
+        "z": "ce9118341db006f6",
+        "name": "Initialize Seat History",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 160,
+        "y": 220,
+        "wires": [
+            [
+                "5b98f5f3bdb24b41"
+            ]
+        ]
+    },
+    {
+        "id": "5b98f5f3bdb24b41",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Create History Table",
+        "func": "\nmsg.topic = `\nCREATE TABLE IF NOT EXISTS seat_history (\n\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    snapshot_id TEXT NOT NULL,\n    seat_id TEXT NOT NULL,\n    zone TEXT NOT NULL,\n    status TEXT NOT NULL,\n    recorded_at INTEGER NOT NULL,\n\n    UNIQUE(snapshot_id, seat_id)\n\n);\n`;\n\nmsg.payload = [];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 220,
+        "wires": [
+            [
+                "3abf6662f22c6356"
+            ]
+        ]
+    },
+    {
+        "id": "9c2a77f292dd9c82",
+        "type": "inject",
+        "z": "ce9118341db006f6",
+        "name": "Verify Database Tables",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 440,
+        "wires": [
+            [
+                "57f1ef53044adba2"
+            ]
+        ]
+    },
+    {
+        "id": "57f1ef53044adba2",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "List Tables",
+        "func": "msg.topic = `\nSELECT name\nFROM sqlite_master\nWHERE type = 'table'\nAND name NOT LIKE 'sqlite_%'\nORDER BY name;\n`;\n\nmsg.payload = [];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 440,
+        "wires": [
+            [
+                "3abf6662f22c6356"
+            ]
+        ]
+    },
+    {
+        "id": "c224b9ed70029309",
+        "type": "inject",
+        "z": "ce9118341db006f6",
+        "name": "Test Student Subscription",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"email\": \"demo.student@example.invalid\", \"request_mode\": \"group\", \"preferred_seat\": \"S1\", \"preferred_zone\": \"A\", \"group_size\": 3, \"adjacent\": 1, \"start_time\": \"00:00\", \"end_time\": \"00:00\", \"timezone\": \"Asia/Hebron\", \"enabled\": 1}",
+        "payloadType": "json",
+        "x": 130,
+        "y": 620,
+        "wires": [
+            [
+                "31f12027c1f0ed4c"
+            ]
+        ]
+    },
+    {
+        "id": "31f12027c1f0ed4c",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Prepare Subscription",
+        "func": "\nlet s = msg.payload;\n\nlet email = String(s.email || \"\")\n    .trim().toLowerCase();\n\n// Allow only the test email during development\nif (email !== \"demo.student@example.invalid\") {\n    node.error(\"Only the test email is allowed\");\n    return null;\n}\n\nmsg.params = {\n\n    $email: email,\n    $request_mode: s.request_mode,\n    $preferred_seat: s.preferred_seat,\n    $preferred_zone: s.preferred_zone,\n    $group_size: s.group_size,\n    $adjacent: s.adjacent,\n    $start_time: s.start_time,\n    $end_time: s.end_time,\n    $timezone: s.timezone,\n    $enabled: s.enabled,\n    $now: Date.now()\n\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 620,
+        "wires": [
+            [
+                "11f929ce4784e39a"
+            ]
+        ]
+    },
+    {
+        "id": "11f929ce4784e39a",
+        "type": "sqlite",
+        "z": "ce9118341db006f6",
+        "mydb": "73c53eb7a1b01554",
+        "sqlquery": "prepared",
+        "sql": "INSERT INTO subscriptions (\n\n    email,\n    request_mode,\n    preferred_seat,\n    preferred_zone,\n    group_size,\n    adjacent,\n    start_time,\n    end_time,\n    timezone,\n    enabled,\n    verified,\n    created_at,\n    updated_at\n\n) VALUES (\n\n    $email,\n    $request_mode,\n    $preferred_seat,\n    $preferred_zone,\n    $group_size,\n    $adjacent,\n    $start_time,\n    $end_time,\n    $timezone,\n    $enabled,\n    1,\n    $now,\n    $now\n\n)\n\nON CONFLICT(email) DO UPDATE SET\n\n    request_mode = excluded.request_mode,\n    preferred_seat = excluded.preferred_seat,\n    preferred_zone = excluded.preferred_zone,\n    group_size = excluded.group_size,\n    adjacent = excluded.adjacent,\n    start_time = excluded.start_time,\n    end_time = excluded.end_time,\n    timezone = excluded.timezone,\n    enabled = excluded.enabled,\n    updated_at = excluded.updated_at,\n    last_match_key = NULL\n\nRETURNING *;",
+        "name": "Save Subscription",
+        "x": 570,
+        "y": 620,
+        "wires": [
+            [
+                "2f6fb8f4462a3595"
+            ]
+        ]
+    },
+    {
+        "id": "2f6fb8f4462a3595",
+        "type": "debug",
+        "z": "ce9118341db006f6",
+        "name": "Subscription Saved",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 780,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "e5a9a50f52f84c74",
+        "type": "link in",
+        "z": "ce9118341db006f6",
+        "name": "Receive Student Request",
+        "links": [
+            "27648383bfe40160"
+        ],
+        "x": 255,
+        "y": 700,
+        "wires": [
+            [
+                "31f12027c1f0ed4c"
+            ]
+        ]
+    },
+    {
+        "id": "d3c0e49fb6408884",
+        "type": "inject",
+        "z": "ce9118341db006f6",
+        "name": "Get Historical Analytics",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 800,
+        "wires": [
+            [
+                "75ce02564e34c189",
+                "91bd6f45c1e1f4a1",
+                "2d56e0882813fdae"
+            ]
+        ]
+    },
+    {
+        "id": "75ce02564e34c189",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Calculate Historical Statistics",
+        "func": "\nmsg.topic = `\nWITH counts AS (\n    SELECT snapshot_id,\n           MAX(recorded_at) AS event_time,\n           COUNT(*) AS total_seats,\n           SUM(status = 'OCCUPIED') AS occupied,\n           SUM(status = 'AVAILABLE') AS available\n    FROM seat_history\n    GROUP BY snapshot_id\n),\nsnapshots AS (\n    SELECT *,\n           CASE WHEN total_seats = 8\n                AND occupied + available = 8\n                THEN 100.0 * occupied / 8\n           END AS occupancy\n    FROM counts\n),\nhourly AS (\n    SELECT strftime('%H', event_time / 1000,\n                    'unixepoch', 'localtime') AS hour,\n           AVG(occupancy) AS avg_occupancy\n    FROM snapshots\n    WHERE occupancy IS NOT NULL\n    GROUP BY hour\n)\nSELECT\n    (SELECT COUNT(*) FROM seat_history) AS total_records,\n    COUNT(*) AS total_snapshots,\n    ROUND(AVG(occupancy), 2) AS average_occupancy,\n    ROUND(MAX(occupancy), 2) AS highest_occupancy,\n    ROUND(MIN(occupancy), 2) AS lowest_occupancy,\n    (SELECT hour FROM hourly\n     ORDER BY avg_occupancy DESC, hour\n     LIMIT 1) AS peak_hour,\n    (SELECT ROUND(avg_occupancy, 2) FROM hourly\n     ORDER BY avg_occupancy DESC, hour\n     LIMIT 1) AS peak_hour_occupancy,\n    COUNT(occupancy) AS complete_snapshots\nFROM snapshots;\n`;\n\nmsg.payload = [];\nmsg.analyticsKind = \"summary\";\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 800,
+        "wires": [
+            [
+                "d4f6b10bb1770154"
+            ]
+        ]
+    },
+    {
+        "id": "d4f6b10bb1770154",
+        "type": "sqlite",
+        "z": "ce9118341db006f6",
+        "mydb": "73c53eb7a1b01554",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Historical Analytics",
+        "x": 590,
+        "y": 800,
+        "wires": [
+            [
+                "bfcb2cb309412f0f",
+                "654d1f6a948244ea"
+            ]
+        ]
+    },
+    {
+        "id": "bfcb2cb309412f0f",
+        "type": "debug",
+        "z": "ce9118341db006f6",
+        "name": "Analytics Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 790,
+        "y": 800,
+        "wires": []
+    },
+    {
+        "id": "0c430ac524b4a358",
+        "type": "inject",
+        "z": "ce9118341db006f6",
+        "name": "Get Seat Usage Duration",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 130,
+        "y": 860,
+        "wires": [
+            [
+                "91bd6f45c1e1f4a1"
+            ]
+        ]
+    },
+    {
+        "id": "91bd6f45c1e1f4a1",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Calculate Usage Duration",
+        "func": "msg.topic = `\nWITH history AS (\n\n    SELECT\n        seat_id,\n        zone,\n        status,\n        recorded_at,\n\n        LEAD(recorded_at) OVER (\n            PARTITION BY seat_id\n            ORDER BY recorded_at, id\n        ) AS next_time\n\n    FROM seat_history\n\n)\n\nSELECT\n\n    seat_id,\n    zone,\n\n    ROUND(SUM(\n        CASE\n            WHEN status = 'OCCUPIED'\n            AND next_time - recorded_at\n                BETWEEN 0 AND 120000\n\n            THEN next_time - recorded_at\n\n            ELSE 0\n        END\n    ) / 1000.0, 2) AS occupied_seconds,\n\n    ROUND(SUM(\n        CASE\n            WHEN status = 'AVAILABLE'\n            AND next_time - recorded_at\n                BETWEEN 0 AND 120000\n\n            THEN next_time - recorded_at\n\n            ELSE 0\n        END\n    ) / 1000.0, 2) AS available_seconds\n\nFROM history\n\nGROUP BY seat_id, zone\n\nORDER BY seat_id;\n`;\n\nmsg.payload = [];\nmsg.analyticsKind = \"duration\";\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 860,
+        "wires": [
+            [
+                "b96dff117724b7b9"
+            ]
+        ]
+    },
+    {
+        "id": "b96dff117724b7b9",
+        "type": "sqlite",
+        "z": "ce9118341db006f6",
+        "mydb": "73c53eb7a1b01554",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Seat Duration Analytics",
+        "x": 630,
+        "y": 860,
+        "wires": [
+            [
+                "adc4c3fbf813bf85",
+                "654d1f6a948244ea"
+            ]
+        ]
+    },
+    {
+        "id": "adc4c3fbf813bf85",
+        "type": "debug",
+        "z": "ce9118341db006f6",
+        "name": "Duration Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1150,
+        "y": 820,
+        "wires": []
+    },
+    {
+        "id": "4f4ef3da6ab214b9",
+        "type": "inject",
+        "z": "ce9118341db006f6",
+        "name": "Get Occupancy Trend",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 920,
+        "wires": [
+            [
+                "2d56e0882813fdae"
+            ]
+        ]
+    },
+    {
+        "id": "2d56e0882813fdae",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Calculate Occupancy Trend",
+        "func": "\nmsg.topic = `\nSELECT * FROM (\n    SELECT snapshot_id,\n           MAX(recorded_at) AS event_time,\n           SUM(status = 'OCCUPIED') AS occupied,\n           SUM(status = 'AVAILABLE') AS available,\n           8 - SUM(status IN ('OCCUPIED', 'AVAILABLE')) AS unknown,\n           CASE WHEN SUM(status IN ('OCCUPIED', 'AVAILABLE')) > 0\n                THEN ROUND(100.0 * SUM(status = 'OCCUPIED') / 8, 2)\n           END AS occupancy,\n           SUM(zone = 'A' AND status = 'OCCUPIED') AS zone_a_occupied,\n           SUM(zone = 'B' AND status = 'OCCUPIED') AS zone_b_occupied,\n           4 - SUM(zone = 'A' AND status IN ('OCCUPIED', 'AVAILABLE')) AS zone_a_unknown,\n           4 - SUM(zone = 'B' AND status IN ('OCCUPIED', 'AVAILABLE')) AS zone_b_unknown,\n           MAX(id) AS latest_id\n    FROM seat_history\n    GROUP BY snapshot_id\n    ORDER BY event_time DESC, latest_id DESC\n    LIMIT 30\n)\nORDER BY event_time ASC, latest_id ASC;\n`;\n\nmsg.payload = [];\nmsg.analyticsKind = \"trend\";\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 920,
+        "wires": [
+            [
+                "f76bd1a435151cb2"
+            ]
+        ]
+    },
+    {
+        "id": "f76bd1a435151cb2",
+        "type": "sqlite",
+        "z": "ce9118341db006f6",
+        "mydb": "73c53eb7a1b01554",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Occupancy Trend",
+        "x": 610,
+        "y": 920,
+        "wires": [
+            [
+                "261d6a697a8a7f4d",
+                "654d1f6a948244ea"
+            ]
+        ]
+    },
+    {
+        "id": "261d6a697a8a7f4d",
+        "type": "debug",
+        "z": "ce9118341db006f6",
+        "name": "Trend Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 800,
+        "y": 920,
+        "wires": []
+    },
+    {
+        "id": "654d1f6a948244ea",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Combine Admin Analytics",
+        "func": "\nlet batches = context.get(\"batches\") || {};\n\nlet now = Date.now();\n\nfor (let key in batches) {\n\n    if (now - batches[key].createdAt > 60000) {\n        delete batches[key];\n    }\n\n}\n\nlet id = msg._msgid;\n\nif (!batches[id]) {\n    batches[id] = {\n        createdAt: now\n    };\n}\n\nlet batch = batches[id];\n\nbatch[msg.analyticsKind] = msg.payload;\n\nif (batch.summary && batch.duration && batch.trend) {\n\n    msg.payload = {\n\n        summary: batch.summary[0],\n\n        duration: batch.duration,\n\n        trend: batch.trend,\n\n        updatedAt: now\n\n    };\n\n    delete batches[id];\n\n    context.set(\"batches\", batches);\n\n    return msg;\n\n}\n\ncontext.set(\"batches\", batches);\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 970,
+        "y": 860,
+        "wires": [
+            [
+                "22ae540e908a5979",
+                "0a1f34b865a650cc"
+            ]
+        ]
+    },
+    {
+        "id": "22ae540e908a5979",
+        "type": "debug",
+        "z": "ce9118341db006f6",
+        "name": "Admin Data Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1160,
+        "y": 920,
+        "wires": []
+    },
+    {
+        "id": "0a1f34b865a650cc",
+        "type": "ui-template",
+        "z": "ce9118341db006f6",
+        "group": "dd444a973ba0d394",
+        "page": "",
+        "ui": "",
+        "name": "SeatSense Admin Dashboard",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": "\n<template>\n\n  <div class=\"sa-admin\">\n\n    <header class=\"sa-header\">\n\n      <h1>SeatSense Admin Dashboard</h1>\n      <p>Campus Space Utilization & Analytics</p>\n\n      <small v-if=\"msg?.payload?.updatedAt\">\n        Last updated:\n        {{ formatTime(msg.payload.updatedAt) }}\n      </small>\n\n    </header>\n\n    <div v-if=\"summary\">\n\n      <!-- Historical KPIs -->\n\n      <h2>Historical Overview</h2>\n      <p>Occupancy statistics use {{ summary.complete_snapshots }}\n        complete snapshots out of {{ summary.total_snapshots }} total.\n        Each complete snapshot has equal weight.</p>\n\n      <div class=\"sa-grid\">\n\n        <div class=\"sa-card\">\n          <span>Total Records</span>\n          <strong>{{ summary.total_records }}</strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Total Snapshots</span>\n          <strong>{{ summary.total_snapshots }}</strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Average Occupancy</span>\n          <strong>{{ percent(summary.average_occupancy) }}</strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Peak Occupancy</span>\n          <strong style=\"color:#dc2626\">\n            {{ percent(summary.highest_occupancy) }}\n          </strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Lowest Occupancy</span>\n          <strong style=\"color:#16a34a\">\n            {{ percent(summary.lowest_occupancy) }}\n          </strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Peak Sampled Hour</span>\n          <strong>\n            {{ summary.peak_hour != null\n               ? summary.peak_hour + ':00'\n               : 'N/A' }}\n          </strong>\n          <small>\n            {{ percent(summary.peak_hour_occupancy) }}\n            average occupancy\n          </small>\n        </div>\n\n      </div>\n\n      <!-- Latest Recorded State -->\n\n      <section v-if=\"latest\" class=\"sa-panel\">\n\n        <h2>Latest Recorded Occupancy</h2>\n        <p v-if=\"latest.unknown === 8\">\n          No data: all seats have unknown status.\n        </p>\n        <p v-else-if=\"latest.unknown > 0\">\n          Partial data: {{ latest.unknown }} seats are unknown.\n        </p>\n\n        <div class=\"sa-grid\">\n\n          <div class=\"sa-card\">\n            <span>Available</span>\n            <strong style=\"color:#16a34a\">\n              {{ latest.available }}\n            </strong>\n          </div>\n\n          <div class=\"sa-card\">\n            <span>Occupied</span>\n            <strong style=\"color:#dc2626\">\n              {{ latest.occupied }}\n            </strong>\n          </div>\n\n          <div class=\"sa-card\">\n            <span>Unknown</span>\n            <strong style=\"color:#64748b\">\n              {{ latest.unknown }}\n            </strong>\n          </div>\n\n        </div>\n\n      </section>\n\n      <!-- Occupancy Chart -->\n\n      <section class=\"sa-panel\">\n\n        <h2>Occupancy Trend</h2>\n\n        <p>Last 30 recorded snapshots</p>\n        <small>Blue: complete data. Amber: confirmed minimum\n          occupancy. No data: all seats unknown.</small>\n\n        <div v-if=\"trend.length\" class=\"sa-chart\">\n\n          <div\n            v-for=\"item in trend\"\n            :key=\"item.snapshot_id\"\n            class=\"sa-column\">\n\n            <strong>{{ item.occupancy == null ? 'No data' : (item.unknown > 0 ? 'Min ' : '') + percent(item.occupancy) }}</strong>\n\n            <div class=\"sa-bar-track\">\n\n              <div\n                v-if=\"item.occupancy != null\" class=\"sa-bar\"\n                :style=\"{\n                  height: item.occupancy + '%', background: item.unknown > 0 ? '#d97706' : '#2563eb'\n                }\"\n                :title=\"percent(item.occupancy)\">\n              </div>\n\n            </div>\n\n            <small>\n              {{ formatTime(item.event_time) }}\n            </small>\n\n          </div>\n\n        </div>\n\n        <p v-else>No historical readings.</p>\n\n      </section>\n\n      <!-- Zone Comparison -->\n\n      <section v-if=\"latest\" class=\"sa-panel\">\n\n        <h2>Zone Comparison</h2>\n\n        <div class=\"sa-zone\">\n\n          <strong>Zone A</strong>\n\n          <span>\n            {{ latest.zone_a_occupied }} / 4 occupied | {{ latest.zone_a_unknown }} unknown\n          </span>\n\n          <div class=\"sa-progress\">\n\n            <div\n              :style=\"{\n                width: latest.zone_a_occupied / 4 * 100 + '%'\n              }\">\n            </div>\n\n          </div>\n\n        </div>\n\n        <div class=\"sa-zone\">\n\n          <strong>Zone B</strong>\n\n          <span>\n            {{ latest.zone_b_occupied }} / 4 occupied | {{ latest.zone_b_unknown }} unknown\n          </span>\n\n          <div class=\"sa-progress\">\n\n            <div\n              :style=\"{\n                width: latest.zone_b_occupied / 4 * 100 + '%'\n              }\">\n            </div>\n\n          </div>\n\n        </div>\n\n      </section>\n\n      <!-- Seat Duration Statistics -->\n\n      <section class=\"sa-panel\">\n\n        <h2>Seat Usage Duration</h2>\n\n        <p>Estimated duration based on recorded intervals.</p>\n\n        <div class=\"sa-table-container\">\n\n          <table class=\"sa-table\">\n\n            <thead>\n\n              <tr>\n                <th>Seat</th>\n                <th>Zone</th>\n                <th>Occupied (s)</th>\n                <th>Available (s)</th>\n              </tr>\n\n            </thead>\n\n            <tbody>\n\n              <tr\n                v-for=\"seat in duration\"\n                :key=\"seat.seat_id\">\n\n                <td>{{ seat.seat_id }}</td>\n\n                <td>Zone {{ seat.zone }}</td>\n\n                <td style=\"color:#dc2626\">\n                  {{ seat.occupied_seconds }}\n                </td>\n\n                <td style=\"color:#16a34a\">\n                  {{ seat.available_seconds }}\n                </td>\n\n              </tr>\n\n            </tbody>\n\n          </table>\n\n        </div>\n\n        <small>\n          Gaps longer than 120 seconds and intervals\n          after the last reading are excluded.\n        </small>\n\n      </section>\n\n    </div>\n\n    <p v-else>Waiting for historical analytics...</p>\n\n  </div>\n\n</template>\n\n<script>\n\nexport default {\n\n  computed: {\n\n    summary() {\n      return this.msg?.payload?.summary || null;\n    },\n\n    duration() {\n      return this.msg?.payload?.duration || [];\n    },\n\n    trend() {\n      return this.msg?.payload?.trend || [];\n    },\n\n    latest() {\n      return this.trend.length\n        ? this.trend[this.trend.length - 1]\n        : null;\n    }\n\n  },\n\n  methods: {\n\n    formatTime(timestamp) {\n\n      return new Date(timestamp)\n        .toLocaleTimeString();\n\n    },\n\n    percent(value) {\n\n      if (value === null || value === undefined) {\n        return \"N/A\";\n      }\n\n      return Number(value).toFixed(1) + \"%\";\n\n    }\n\n  }\n\n};\n\n</script>\n\n<style>\n\n.sa-admin {\n  max-width:1300px;\n  margin:0 auto;\n  padding:24px;\n  background:#f1f5f9;\n  color:#17243a;\n  font-family:Arial,sans-serif;\n  border-radius:16px;\n}\n\n.sa-header {\n  padding:24px;\n  background:#173d62;\n  color:white;\n  border-radius:14px;\n  margin-bottom:25px;\n}\n\n.sa-header h1 {\n  font-size:28px;\n  margin-bottom:8px;\n}\n\n.sa-admin h2 {\n  margin:18px 0;\n  color:#173d62;\n}\n\n.sa-grid {\n  display:grid;\n  grid-template-columns:repeat(2,minmax(0,1fr));\n  gap:14px;\n  margin:15px 0;\n}\n\n.sa-card {\n  padding:20px;\n  border-radius:12px;\n  background:white;\n  border:1px solid #dbe4ec;\n}\n\n.sa-card strong {\n  display:block;\n  font-size:28px;\n  margin:12px 0;\n}\n\n.sa-card span,\n.sa-card small {\n  color:#64748b;\n}\n\n.sa-panel {\n  background:white;\n  border:1px solid #dbe4ec;\n  padding:22px;\n  border-radius:14px;\n  margin:20px 0;\n}\n\n.sa-chart {\n  display:flex;\n  align-items:flex-end;\n  gap:16px;\n  overflow-x:auto;\n  padding:20px 0;\n}\n\n.sa-column {\n  flex:1;\n  min-width:85px;\n  text-align:center;\n}\n\n.sa-bar-track {\n  height:180px;\n  background:#edf2f7;\n  display:flex;\n  align-items:flex-end;\n  border-radius:7px;\n  margin:12px 0;\n}\n\n.sa-bar {\n  width:100%;\n  background:#2563eb;\n  border-radius:6px 6px 0 0;\n}\n\n.sa-zone {\n  margin:20px 0;\n}\n\n.sa-zone span {\n  float:right;\n}\n\n.sa-progress {\n  height:14px;\n  background:#e2e8f0;\n  border-radius:10px;\n  overflow:hidden;\n  margin-top:12px;\n}\n\n.sa-progress div {\n  background:#ef4444;\n  height:100%;\n  border-radius:10px;\n}\n\n.sa-table-container {\n  overflow-x:auto;\n}\n\n.sa-table {\n  border-collapse:collapse;\n  width:100%;\n  margin:16px 0;\n}\n\n.sa-table th {\n  background:#173d62;\n  color:white;\n  text-align:left;\n}\n\n.sa-table td,\n.sa-table th {\n  padding:13px;\n  border-bottom:1px solid #e2e8f0;\n}\n\n.sa-table tbody tr:nth-child(even) {\n  background:#f8fafc;\n}\n\n@media (min-width:768px) {\n\n  .sa-grid {\n    grid-template-columns:repeat(3,minmax(0,1fr));\n  }\n\n}\n\n</style>\n",
+        "noerr": 0,
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 210,
+        "y": 1040,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "340328a9da9dbb68",
+        "type": "link in",
+        "z": "ce9118341db006f6",
+        "name": "Receive Admin Refresh",
+        "links": [
+            "9cbdfbb6da43df7a"
+        ],
+        "x": 755,
+        "y": 1060,
+        "wires": [
+            [
+                "75ce02564e34c189",
+                "91bd6f45c1e1f4a1",
+                "2d56e0882813fdae"
+            ]
+        ]
+    },
+    {
+        "id": "805694d074114e02",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@flowfuse/node-red-dashboard": "1.41.0",
+            "node-red-node-sqlite": "3.0.0",
+            "node-red-node-email": "5.5.2"
+        }
+    },
+    {
+        "id": "bafe98c014d23001",
+        "type": "link out",
+        "z": "2df7db6c881e1296",
+        "name": "Validated Seat Snapshot",
+        "mode": "link",
+        "links": [
+            "bafe98c014d23002"
+        ],
+        "x": 660,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "bafe98c014d23002",
+        "type": "link in",
+        "z": "4f9296ae896fe6f0",
+        "name": "Live Middleware Snapshot",
+        "links": [
+            "bafe98c014d23001"
+        ],
+        "x": 160,
+        "y": 200,
+        "wires": [
+            [
+                "fcda3ef32e0c4c7a"
+            ]
+        ]
+    }
+]

@@ -20,6 +20,9 @@
       <!-- Historical KPIs -->
 
       <h2>Historical Overview</h2>
+      <p>Occupancy statistics use {{ summary.complete_snapshots }}
+        complete snapshots out of {{ summary.total_snapshots }} total.
+        Each complete snapshot has equal weight.</p>
 
       <div class="sa-grid">
 
@@ -72,6 +75,12 @@
       <section v-if="latest" class="sa-panel">
 
         <h2>Latest Recorded Occupancy</h2>
+        <p v-if="latest.unknown === 8">
+          No data: all seats have unknown status.
+        </p>
+        <p v-else-if="latest.unknown > 0">
+          Partial data: {{ latest.unknown }} seats are unknown.
+        </p>
 
         <div class="sa-grid">
 
@@ -107,6 +116,8 @@
         <h2>Occupancy Trend</h2>
 
         <p>Last 30 recorded snapshots</p>
+        <small>Blue: complete data. Amber: confirmed minimum
+          occupancy. No data: all seats unknown.</small>
 
         <div v-if="trend.length" class="sa-chart">
 
@@ -115,14 +126,14 @@
             :key="item.snapshot_id"
             class="sa-column">
 
-            <strong>{{ percent(item.occupancy) }}</strong>
+            <strong>{{ item.occupancy == null ? 'No data' : (item.unknown > 0 ? 'Min ' : '') + percent(item.occupancy) }}</strong>
 
             <div class="sa-bar-track">
 
               <div
-                class="sa-bar"
+                v-if="item.occupancy != null" class="sa-bar"
                 :style="{
-                  height: item.occupancy + '%'
+                  height: item.occupancy + '%', background: item.unknown > 0 ? '#d97706' : '#2563eb'
                 }"
                 :title="percent(item.occupancy)">
               </div>
@@ -152,7 +163,7 @@
           <strong>Zone A</strong>
 
           <span>
-            {{ latest.zone_a_occupied }} / 4 occupied
+            {{ latest.zone_a_occupied }} / 4 occupied | {{ latest.zone_a_unknown }} unknown
           </span>
 
           <div class="sa-progress">
@@ -172,7 +183,7 @@
           <strong>Zone B</strong>
 
           <span>
-            {{ latest.zone_b_occupied }} / 4 occupied
+            {{ latest.zone_b_occupied }} / 4 occupied | {{ latest.zone_b_unknown }} unknown
           </span>
 
           <div class="sa-progress">

@@ -1,405 +1,160 @@
-#include <WiFi.h>
-#include <PubSubClient.h>
+#include "MqttCommunication.h"
 
-const int DEVICE_ID = 1;
+using namespace SeatSense;
 
-// Wi-Fi configuration
-const char* WIFI_SSID = "Wokwi-GUEST";
-const char* WIFI_PASSWORD = "";
+constexpr uint8_t DEVICE_NUMBER = 1;
+constexpr uint8_t FIRST_SEAT = (DEVICE_NUMBER - 1) * 2 + 1;
 
-// MQTT configuration
-const char* MQTT_SERVER = "test.mosquitto.org";
-const int MQTT_PORT = 1883;
-const char* TOPIC_PREFIX = "seatsense/t18-demo-8f42";
+MqttCommunication communication(DEVICE_NUMBER);
 
-WiFiClient espClient;
-PubSubClient mqtt(espClient);
+constexpr float OCCUPIED_THRESHOLD = 25.0;
+constexpr float AVAILABLE_THRESHOLD = 35.0;
+constexpr float CALIBRATION_SCALE = 1.0;
+constexpr float CALIBRATION_OFFSET = 0.0;
 
-char clientId[80];
-char statusTopic[100];
-char heartbeatTopic[100];
+constexpr uint8_t REQUIRED_READINGS = 3;
+constexpr uint32_t SENSOR_INTERVAL_MS = 1000;
 
-// Timing configuration
-unsigned long lastWiFiAttempt = 0;
-unsigned long lastMQTTAttempt = 0;
-unsigned long lastHeartbeat = 0;
-unsigned long lastPublish = 0;
-
-const unsigned long HEARTBEAT_INTERVAL = 10000;
-const unsigned long PUBLISH_INTERVAL = 2000;
-
-// Occupancy thresholds
-const float OCCUPIED_THRESHOLD = 25.0;
-const float AVAILABLE_THRESHOLD = 35.0;
-
-// Sensor calibration
-const float CALIBRATION_SCALE = 1.0;
-const float CALIBRATION_OFFSET = 0.0;
-
-// Debouncing
-const int REQUIRED_READINGS = 3;
-
-// Seat structure
 struct Seat {
-  int id;
-  int trigPin;
-  int echoPin;
-  int ledPin;
-  bool occupied;
-  int stableCount;
-  float rawDistance;
-  float calibratedDistance;
-  bool valid;
+    uint8_t id;
+    uint8_t trigPin;
+    uint8_t echoPin;
+    uint8_t ledPin;
+    bool known;
+    bool occupied;
+    bool candidateOccupied;
+    uint8_t stableCount;
+    float rawDistance;
+    float calibratedDistance;
 };
 
-// Two seats per ESP32
 Seat seats[] = {
-  {(DEVICE_ID - 1) * 2 + 1,
-   5, 18, 23, false, 0, 0, 0, false},
-
-  {(DEVICE_ID - 1) * 2 + 2,
-   25, 26, 27, false, 0, 0, 0, false}
+    {FIRST_SEAT, 5, 18, 23, false, false, false, 0, 0, 0},
+    {FIRST_SEAT + 1, 25, 26, 27, false, false, false, 0, 0, 0}
 };
 
-const int SEAT_COUNT = 2;
+uint32_t lastReading = 0;
 
-// Connect to Wi-Fi
-void connectWiFi() {
-  Serial.println("Connecting to Wi-Fi...");
+float readDistance(Seat& seat) {
+    digitalWrite(seat.trigPin, LOW);
+    delayMicroseconds(2);
+    digitalWrite(seat.trigPin, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(seat.trigPin, LOW);
 
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD, 6);
+    unsigned long duration =
+        pulseIn(seat.echoPin, HIGH, 30000);
 
-  unsigned long startTime = millis();
+    if (duration == 0) {
+        return -1;
+    }
 
-  while (WiFi.status() != WL_CONNECTED &&
-         millis() - startTime < 10000) {
-    delay(250);
-    Serial.print(".");
-  }
-
-  Serial.println();
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("Wi-Fi Connected!");
-    Serial.print("IP Address: ");
-    Serial.println(WiFi.localIP());
-  } else {
-    Serial.println("Wi-Fi connection failed.");
-  }
+    return duration * 0.0343f / 2;
 }
 
-// Automatic Wi-Fi reconnection
-void checkWiFi() {
-  if (WiFi.status() != WL_CONNECTED &&
-      millis() - lastWiFiAttempt >= 5000) {
+void processSeat(Seat& seat) {
+    float raw = readDistance(seat);
 
-    lastWiFiAttempt = millis();
+    if (raw < 1.8 || raw > 405) {
+        seat.known = false;
+        seat.stableCount = 0;
 
-    Serial.println("Reconnecting to Wi-Fi...");
-    WiFi.reconnect();
-  }
-}
+        communication.setSeatStatus(
+            seat.id, SeatStatus::INVALID_READING
+        );
 
-// Connect to MQTT
-void connectMQTT() {
-  if (WiFi.status() != WL_CONNECTED) {
-    return;
-  }
+        Serial.printf("S%u | Invalid reading\n", seat.id);
+        return;
+    }
 
-  if (mqtt.connected()) {
-    return;
-  }
+    seat.rawDistance = raw;
 
-  if (millis() - lastMQTTAttempt < 5000) {
-    return;
-  }
+    float distance =
+        raw * CALIBRATION_SCALE + CALIBRATION_OFFSET;
 
-  lastMQTTAttempt = millis();
+    seat.calibratedDistance = distance;
 
-  Serial.println("Connecting to MQTT...");
+    bool decisive =
+        distance <= OCCUPIED_THRESHOLD ||
+        distance >= AVAILABLE_THRESHOLD;
 
-  // Last Will message
-  char offlinePayload[100];
+    bool candidate = distance <= OCCUPIED_THRESHOLD;
 
-  snprintf(
-    offlinePayload,
-    sizeof(offlinePayload),
-    "{\"deviceId\":%d,\"status\":\"OFFLINE\"}",
-    DEVICE_ID
-  );
+    if (!decisive ||
+        (seat.known && candidate == seat.occupied)) {
 
-  if (mqtt.connect(
-        clientId,
-        statusTopic,
-        1,
-        true,
-        offlinePayload
-      )) {
+        seat.stableCount = 0;
 
-    Serial.println("MQTT Connected!");
+    } else {
+        if (seat.stableCount == 0 ||
+            seat.candidateOccupied != candidate) {
 
-    char onlinePayload[100];
+            seat.candidateOccupied = candidate;
+            seat.stableCount = 1;
 
-    snprintf(
-      onlinePayload,
-      sizeof(onlinePayload),
-      "{\"deviceId\":%d,\"status\":\"ONLINE\"}",
-      DEVICE_ID
-    );
+        } else {
+            seat.stableCount++;
+        }
 
-    mqtt.publish(statusTopic, onlinePayload, true);
+        if (seat.stableCount >= REQUIRED_READINGS) {
+            seat.occupied = candidate;
+            seat.known = true;
+            seat.stableCount = 0;
+        }
+    }
 
-  } else {
-    Serial.print("MQTT failed. Error: ");
-    Serial.println(mqtt.state());
-  }
-}
-
-// Read sensor distance
-float readDistance(Seat &seat) {
-  digitalWrite(seat.trigPin, LOW);
-  delayMicroseconds(2);
-
-  digitalWrite(seat.trigPin, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(seat.trigPin, LOW);
-
-  long duration = pulseIn(
-    seat.echoPin, HIGH, 30000
-  );
-
-  if (duration == 0) {
-    return -1;
-  }
-
-  return duration * 0.0343 / 2;
-}
-
-// Process seat data
-void processSeat(Seat &seat) {
-
-  float rawDistance = readDistance(seat);
-
-  // Validation
-  if (rawDistance < 1.8 || rawDistance > 405) {
-    seat.stableCount = 0;
-    seat.valid = false;
+    if (seat.known) {
+        communication.setSeatStatus(
+            seat.id,
+            seat.occupied
+                ? SeatStatus::OCCUPIED
+                : SeatStatus::AVAILABLE
+        );
+    }
 
     Serial.printf(
-      "Seat %d | Invalid reading\n",
-      seat.id
+        "S%u | Raw: %.2f cm | Calibrated: %.2f cm | %s\n",
+        seat.id,
+        raw,
+        distance,
+        !seat.known ? "UNKNOWN" :
+        seat.occupied ? "OCCUPIED" : "AVAILABLE"
     );
-
-    return;
-  }
-
-  seat.valid = true;
-  seat.rawDistance = rawDistance;
-
-  // Calibration
-  float distance =
-      rawDistance * CALIBRATION_SCALE
-      + CALIBRATION_OFFSET;
-
-  seat.calibratedDistance = distance;
-
-  // Hysteresis
-  bool newState = seat.occupied;
-
-  if (distance <= OCCUPIED_THRESHOLD) {
-    newState = true;
-  } else if (distance >= AVAILABLE_THRESHOLD) {
-    newState = false;
-  }
-
-  // Debouncing
-  if (newState != seat.occupied) {
-    seat.stableCount++;
-
-    if (seat.stableCount >= REQUIRED_READINGS) {
-      seat.occupied = newState;
-      seat.stableCount = 0;
-    }
-  } else {
-    seat.stableCount = 0;
-  }
-
-  // LED control
-  digitalWrite(
-    seat.ledPin,
-    seat.occupied ? HIGH : LOW
-  );
 }
 
-// Publish JSON data
-void publishSeat(Seat &seat) {
-
-  char topic[120];
-  char payload[350];
-
-  snprintf(
-    topic,
-    sizeof(topic),
-    "%s/seats/%d/telemetry",
-    TOPIC_PREFIX,
-    seat.id
-  );
-
-  if (!seat.valid) {
-    snprintf(
-      payload,
-      sizeof(payload),
-      "{\"deviceId\":%d,"
-      "\"seatId\":%d,"
-      "\"error\":\"INVALID_READING\"}",
-      DEVICE_ID,
-      seat.id
-    );
-  } else {
-    snprintf(
-      payload,
-      sizeof(payload),
-      "{\"deviceId\":%d,"
-      "\"seatId\":%d,"
-      "\"rawDistance\":%.2f,"
-      "\"calibratedDistance\":%.2f,"
-      "\"occupied\":%s,"
-      "\"status\":\"%s\","
-      "\"wifiConnected\":%s,"
-      "\"uptimeMs\":%lu}",
-      DEVICE_ID,
-      seat.id,
-      seat.rawDistance,
-      seat.calibratedDistance,
-      seat.occupied ? "true" : "false",
-      seat.occupied ? "OCCUPIED" : "AVAILABLE",
-      WiFi.status() == WL_CONNECTED
-        ? "true" : "false",
-      millis()
-    );
-  }
-
-  Serial.println(payload);
-
-  if (mqtt.connected()) {
-    if (mqtt.publish(topic, payload)) {
-      Serial.print("Published: ");
-      Serial.println(topic);
-    } else {
-      Serial.println("Publish failed!");
-    }
-  }
-}
-
-// Send heartbeat
-void sendHeartbeat() {
-
-  if (!mqtt.connected()) {
-    return;
-  }
-
-  if (millis() - lastHeartbeat <
-      HEARTBEAT_INTERVAL) {
-    return;
-  }
-
-  lastHeartbeat = millis();
-
-  char payload[150];
-
-  snprintf(
-    payload,
-    sizeof(payload),
-    "{\"deviceId\":%d,"
-    "\"status\":\"ONLINE\","
-    "\"uptimeMs\":%lu}",
-    DEVICE_ID,
-    millis()
-  );
-
-  if (mqtt.publish(heartbeatTopic, payload)) {
-    Serial.println("Heartbeat sent!");
-  } else {
-    Serial.println("Heartbeat failed!");
-  }
-}
-
-// Setup
 void setup() {
+    Serial.begin(115200);
 
-  Serial.begin(115200);
+    for (Seat& seat : seats) {
+        pinMode(seat.trigPin, OUTPUT);
+        pinMode(seat.echoPin, INPUT);
+        pinMode(seat.ledPin, OUTPUT);
+    }
 
-  for (int i = 0; i < SEAT_COUNT; i++) {
-    pinMode(seats[i].trigPin, OUTPUT);
-    pinMode(seats[i].echoPin, INPUT);
-    pinMode(seats[i].ledPin, OUTPUT);
-
-    digitalWrite(seats[i].ledPin, LOW);
-  }
-
-  snprintf(
-    clientId,
-    sizeof(clientId),
-    "SeatSense-8f42-device-%d",
-    DEVICE_ID
-  );
-
-  snprintf(
-    statusTopic,
-    sizeof(statusTopic),
-    "%s/devices/%d/status",
-    TOPIC_PREFIX,
-    DEVICE_ID
-  );
-
-  snprintf(
-    heartbeatTopic,
-    sizeof(heartbeatTopic),
-    "%s/devices/%d/heartbeat",
-    TOPIC_PREFIX,
-    DEVICE_ID
-  );
-
-  Serial.println("SeatSense IoT Started");
-
-  Serial.print("Device ID: ");
-  Serial.println(DEVICE_ID);
-
-  connectWiFi();
-
-  mqtt.setServer(MQTT_SERVER, MQTT_PORT);
-  mqtt.setBufferSize(512);
-  mqtt.setKeepAlive(30);
-  mqtt.setSocketTimeout(3);
+    communication.begin();
 }
 
-// Main loop
 void loop() {
+    uint32_t now = millis();
 
-  checkWiFi();
-  connectMQTT();
+    if (now - lastReading >= SENSOR_INTERVAL_MS) {
+        lastReading = now;
 
-  mqtt.loop();
-
-  // Process sensor readings
-  for (int i = 0; i < SEAT_COUNT; i++) {
-    processSeat(seats[i]);
-    delay(60);
-  }
-
-  // Publish every 2 seconds
-  if (millis() - lastPublish >= PUBLISH_INTERVAL) {
-
-    lastPublish = millis();
-
-    for (int i = 0; i < SEAT_COUNT; i++) {
-      publishSeat(seats[i]);
+        for (Seat& seat : seats) {
+            processSeat(seat);
+            delay(60);
+        }
     }
-  }
 
-  sendHeartbeat();
+    for (Seat& seat : seats) {
+        bool ledOn = seat.known
+            ? seat.occupied
+            : (millis() / 500) % 2;
 
-  delay(500);
+        digitalWrite(seat.ledPin, ledOn ? HIGH : LOW);
+    }
+
+    communication.update();
+
+    delay(10);
 }

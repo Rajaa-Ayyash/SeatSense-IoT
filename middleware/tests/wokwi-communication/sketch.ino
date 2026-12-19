@@ -2,55 +2,46 @@
 
 using namespace SeatSense;
 
-MqttCommunication communication;
+// Standalone test for ESP32-01 (S1 and S2).
+// Do not run alongside SeatSense-Device-01.
+MqttCommunication communication(1);
 
 uint32_t lastChange = 0;
+uint32_t lastRefresh = 0;
 bool occupied = false;
 
 void setup() {
     Serial.begin(115200);
-
-    Serial.println("[TEST] SeatSense MQTT Communication");
-
     communication.begin();
 
-    // Initialize all eight simulated seats
-    for (uint8_t seat = 1; seat <= 8; seat++) {
-        communication.setSeatStatus(
-            seat,
-            SeatStatus::AVAILABLE
-        );
-    }
+    communication.setSeatStatus(1, SeatStatus::AVAILABLE);
+    communication.setSeatStatus(2, SeatStatus::OCCUPIED);
 
     lastChange = millis();
+    lastRefresh = millis();
 }
 
 void loop() {
     uint32_t now = millis();
 
-    // Simulate occupancy changes every 5 seconds
     if (now - lastChange >= 5000) {
         lastChange = now;
         occupied = !occupied;
-
-        communication.setSeatStatus(
-            1,
-            occupied
-                ? SeatStatus::OCCUPIED
-                : SeatStatus::AVAILABLE
-        );
-
-        communication.setSeatStatus(
-            5,
-            occupied
-                ? SeatStatus::AVAILABLE
-                : SeatStatus::OCCUPIED
-        );
-
         Serial.println("[TEST] Simulated seat state change");
     }
 
-    communication.update();
+    if (now - lastRefresh >= 1000) {
+        lastRefresh = now;
 
+        communication.setSeatStatus(
+            1, occupied ? SeatStatus::OCCUPIED : SeatStatus::AVAILABLE
+        );
+
+        communication.setSeatStatus(
+            2, occupied ? SeatStatus::AVAILABLE : SeatStatus::OCCUPIED
+        );
+    }
+
+    communication.update();
     delay(10);
 }

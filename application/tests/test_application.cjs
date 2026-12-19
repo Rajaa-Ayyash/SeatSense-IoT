@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const flowPath = process.argv[2] || path.join(__dirname, '../automation/SeatSense_Student3_Team_Flows.json');
+const flowPath = process.argv[2] || path.join(__dirname, '../automation/SeatSense_Flows.json');
 const nodes = JSON.parse(fs.readFileSync(flowPath, 'utf8'));
 const byName = new Map(nodes.map(n => [n.name, n]));
 const state = new Map();

@@ -32,7 +32,7 @@
 
         <div class="ss-stat">
           <span>Occupancy</span>
-          <h2>{{ msg.payload.occupancy }}%</h2>
+          <h2>{{ msg.payload.unknown === msg.payload.total ? 'N/A' : (msg.payload.unknown > 0 ? 'Min ' : '') + msg.payload.occupancy + '%' }}</h2>
         </div>
 
       </div>

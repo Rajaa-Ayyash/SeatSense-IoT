@@ -8,7 +8,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-source = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / 'automation' / 'SeatSense_Student3_Team_Flows.json'
+source = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / 'automation' / 'SeatSense_Flows.json'
 nodes = {n.get('name'): n for n in json.loads(source.read_text(encoding='utf-8'))}
 def query(name):
     return re.search(r'msg\.topic\s*=\s*`(.*?)`', nodes[name]['func'], re.S).group(1).strip()
@@ -45,6 +45,47 @@ with sqlite3.connect(':memory:') as db:
     trend = db.execute(query('Calculate Occupancy Trend')).fetchall()
     assert len(trend) == 3
     assert [row[5] for row in trend] == [50.0, 37.5, 75.0]
-    assert trend[-1][6:] == (4,2)
+    assert trend[-1][6:8] == (4,2)
     print('PASS: trend and final zone occupancy')
-print('\n6 SQLite tests passed.')
+
+    db.executemany(
+        "INSERT INTO seat_history (snapshot_id, seat_id, zone, status, recorded_at) VALUES (?, ?, ?, ?, ?)",
+        [
+            ('partial', f'S{i+1}', 'A' if i < 4 else 'B', status, 1030000)
+            for i, status in enumerate(['OCCUPIED'] * 3 + ['AVAILABLE'] * 3 + ['UNKNOWN'] * 2)
+        ]
+    )
+
+    db.executemany(
+        "INSERT INTO seat_history (snapshot_id, seat_id, zone, status, recorded_at) VALUES (?, ?, ?, ?, ?)",
+        [
+            ('offline', f'S{i+1}', 'A' if i < 4 else 'B', 'UNKNOWN', 1040000)
+            for i in range(8)
+        ]
+    )
+
+    summary = db.execute(query('Calculate Historical Statistics')).fetchone()
+    assert summary[:5] == (40, 5, 54.17, 75.0, 37.5)
+    assert summary[7] == 3
+    print('PASS: incomplete snapshots excluded from historical KPIs')
+
+    trend = db.execute(query('Calculate Occupancy Trend')).fetchall()
+    assert trend[-2][5] == 37.5
+    assert trend[-1][5] is None
+    assert trend[-1][8:10] == (4, 4)
+    print('PASS: partial occupancy and offline state')
+
+    db.executemany(
+        "INSERT INTO seat_history (snapshot_id, seat_id, zone, status, recorded_at) VALUES (?, ?, ?, ?, ?)",
+        [
+            ('empty-room', f'S{i+1}', 'A' if i < 4 else 'B', 'AVAILABLE', 1050000)
+            for i in range(8)
+        ]
+    )
+
+    summary = db.execute(query('Calculate Historical Statistics')).fetchone()
+    assert summary[4] == 0.0
+    assert summary[7] == 4
+    print('PASS: fully available seats produce true zero occupancy')
+
+print('\n9 SQLite tests passed.')

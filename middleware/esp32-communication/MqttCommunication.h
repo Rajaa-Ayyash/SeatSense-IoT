@@ -10,12 +10,13 @@ namespace SeatSense {
 
     enum class SeatStatus : uint8_t {
         AVAILABLE,
-        OCCUPIED
+        OCCUPIED,
+        INVALID_READING
     };
 
     class MqttCommunication {
     public:
-        MqttCommunication();
+        explicit MqttCommunication(uint8_t deviceNumber = 1);
 
         void begin();
         void update();
@@ -33,7 +34,12 @@ namespace SeatSense {
             bool initialized;
             bool dirty;
             uint32_t lastPublishedAt;
+            uint32_t lastReadingAt;
         };
+
+        uint8_t firstSeat_;
+        char deviceId_[16];
+        char clientId_[64];
 
         WiFiClient wifiClient_;
         PubSubClient mqttClient_;
