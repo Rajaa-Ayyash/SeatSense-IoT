@@ -46,7 +46,8 @@ The system follows a five-layer IoT architecture:
 | Wokwi | Hardware simulation |
 | Wi-Fi | Network connectivity |
 | MQTT | Device communication |
-| Mosquitto | MQTT message broker |
+| Mosquitto | Local MQTT broker and bridge |
+| HiveMQ Public | External MQTT broker for academic simulation |
 | Node-RED | Data processing and automation |
 | SQLite | Data persistence |
 | FlowFuse Dashboard 2.0 | User interfaces |
@@ -89,10 +90,12 @@ SeatSense-IoT/
 
 ## Integration Documentation
 
+- [Application Setup and Testing Guide](docs/setup/application.md)
+
 - [MQTT Integration Contract](shared/mqtt-contracts/README.md)
 - [Application Integration Contract](docs/integration/application-contract.md)
 
-The project uses Mosquitto as its MQTT broker.
+The planned integration uses HiveMQ for Wokwi connectivity and a local Eclipse Mosquitto bridge for Node-RED communication.
 The integration contracts are subject to team approval and testing.
 
 
@@ -133,6 +136,13 @@ Changes should be integrated into the develop branch through pull requests.
 ## Project Status
 
 Under active development.
+
+- [x] Repository structure and draft integration contracts.
+- [x] Standalone application implementation.
+- [x] Application regression tests reported by Student 3.
+- [ ] Integrated embedded and middleware communication.
+- [ ] Shared SQLite schema and persistence integration.
+- [ ] End-to-end testing and final documentation.
 
 ## Academic Context
 
