@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "author": "hala shream",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": -38.4, "left": 52.84, "attrs": {} },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultrasonic1",
+      "top": -248.1,
+      "left": -205.7,
+      "attrs": { "distance": "27" }
+    },
+    { "type": "wokwi-led", "id": "led1", "top": 44.4, "left": -265, "attrs": { "color": "red" } },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 119.45,
+      "left": -222.2,
+      "attrs": { "value": "220" }
+    },
+    { "type": "wokwi-hc-sr04", "id": "ultrasonic2", "top": -248.1, "left": 447.1, "attrs": {} },
+    { "type": "wokwi-led", "id": "led2", "top": 82.8, "left": 387.8, "attrs": { "color": "red" } },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 138.35,
+      "left": 268.8,
+      "rotate": 180,
+      "attrs": { "value": "220" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "ultrasonic1:VCC", "esp:5V", "red", [ "v124.8", "h172.8" ] ],
+    [ "ultrasonic1:GND", "esp:GND.2", "black", [ "h104.4", "v-86.4", "h134.4" ] ],
+    [ "led1:C", "esp:GND.1", "green", [ "h-18.8", "v-38.4", "h297.6", "v67.2" ] ],
+    [ "led1:A", "r1:1", "green", [ "v38.4", "h19.2" ] ],
+    [ "esp:23", "r1:2", "green", [ "h38.4", "v192", "h-355.2", "v-66.9" ] ],
+    [ "esp:5", "ultrasonic1:TRIG", "green", [ "h57.6", "v-144", "h-220.8", "v144", "h-96" ] ],
+    [
+      "esp:18",
+      "ultrasonic1:ECHO",
+      "green",
+      [
+        "h28.8",
+        "v-124.8",
+        "h0",
+        "v9.6",
+        "h0",
+        "v-9.6",
+        "h0",
+        "v0",
+        "h0",
+        "v0",
+        "h-172.8",
+        "v115.2",
+        "h-105.6"
+      ]
+    ],
+    [ "ultrasonic2:VCC", "esp:5V", "red", [ "v57.6", "h-499.2", "v-9.6" ] ],
+    [ "ultrasonic2:GND", "esp:GND.2", "black", [ "v19.2", "h94.8", "v-134.4" ] ],
+    [ "esp:25", "ultrasonic2:TRIG", "green", [ "v192", "h499.35" ] ],
+    [ "esp:26", "ultrasonic2:ECHO", "green", [ "h0" ] ],
+    [ "led2:A", "r2:1", "green", [ "v0" ] ],
+    [ "esp:27", "r2:2", "green", [ "h0" ] ],
+    [ "led2:C", "esp:GND.2", "green", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
