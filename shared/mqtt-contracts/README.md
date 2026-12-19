@@ -1,18 +1,37 @@
-﻿# SeatSense MQTT Integration Contract
+# SeatSense MQTT Integration Contract
 
-Version: 1.1 (Draft - Mosquitto adaptation)
+Version: 1.2 (Draft - MQTT Bridge integration)
 
 ## Broker Configuration
 
-- Broker: Eclipse Mosquitto
-- Local host: localhost
-- Port: 1883 (local development)
+| Component | Host | Port |
+|---|---|---|
+| ESP32 / Wokwi | broker.hivemq.com | 1883 |
+| Local Mosquitto | 127.0.0.1 | 1884 |
+| Node-RED MQTT | 127.0.0.1 | 1884 |
+
+- Local broker: Eclipse Mosquitto
+- External broker: HiveMQ Public Broker
 - Protocol: MQTT 3.1.1
 - QoS: 0
 - Keep Alive: 15 seconds
 - Base topic: seatsense/nnu/demo-7f39a/v1
 
-The broker endpoint for Wokwi will be configured during integration.
+Communication path:
+
+ESP32 (Wokwi) -> HiveMQ -> Mosquitto Bridge -> Node-RED
+
+The MQTT bridge subscribes to SeatSense topics on the external
+broker and forwards incoming messages to the local broker.
+
+Configuration file: middleware/mqtt/mosquitto.conf
+
+External-to-local message delivery has been verified using
+MQTT CLI tools and Node-RED. Wokwi integration is pending.
+
+The public broker is restricted to non-sensitive academic
+demonstration data and must not be used for production.
+
 
 ## Device and Seat Mapping
 
