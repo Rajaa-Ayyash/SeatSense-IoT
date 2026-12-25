@@ -1,4 +1,4 @@
-﻿# SeatSense IoT
+# SeatSense IoT
 ### Smart Campus Seat Finder
 
 An end-to-end Internet of Things system for real-time campus seat occupancy monitoring, personalized availability notifications, and historical space utilization analytics.
@@ -210,15 +210,47 @@ Keep this terminal running.
 node-red --userDir "$runtime" --port 1881 flows.json
 ```
 
-### 8. Open the application
+### 8. Create the administrator account
+
+In a new PowerShell terminal, from the project folder, choose a strong password (at least 12 characters) and run:
+
+```powershell
+$env:SEATSENSE_ADMIN_EMAIL = "dana.morgan@gmail.com"
+$env:SEATSENSE_ADMIN_PASSWORD = "Choose-A-Strong-Password-Here"
+node application/auth/create-admin.cjs
+Remove-Item Env:\SEATSENSE_ADMIN_PASSWORD
+```
+
+The administrator account is stored separately from student accounts. There is no public admin registration or password-reset route. To change the admin password, run the same setup command with a new password.
+
+### 9. Start the administrator portal
+
+Keep Node-RED running. In another PowerShell terminal, from the project folder, run:
+
+```powershell
+node application/auth/admin.cjs
+```
+
+Open `http://localhost:1883`. The administrator dashboard is served only after a successful sign-in. The old unauthenticated Admin Dashboard page has been removed from the Node-RED Dashboard flow. The admin portal listens on `127.0.0.1` and is intended for the local demo environment. Do not expose the Node-RED editor or either local portal directly to the public internet.
+
+**If you already prepared the demo runtime before this update:** stop Node-RED first, then regenerate the runtime flow so the old admin page is removed (the script creates a backup):
+
+```powershell
+node integration/build-flows.cjs
+node integration/prepare-runtime.cjs "$runtime" --replace
+```
+
+Restart Node-RED after that.
+
+### 10. Open the application
 
 | Interface | Address |
 |---|---|
 | Node-RED Editor | http://localhost:1881 |
 | Student Dashboard | http://localhost:1881/dashboard/page1 |
-| Admin Dashboard | http://localhost:1881/dashboard/admin |
+| Admin Login & Dashboard | http://localhost:1883 |
 
-### 9. Start the Wokwi devices
+### 11. Start the Wokwi devices
 
 Open the four simulation links above and start their simulations.
 
@@ -267,6 +299,7 @@ Run the tests from the repository root:
 ```powershell
 node middleware/tests/test-multidevice.cjs
 node application/tests/test_application.cjs
+node application/tests/test_admin_portal.cjs
 python application/tests/test_analytics.py
 ```
 
