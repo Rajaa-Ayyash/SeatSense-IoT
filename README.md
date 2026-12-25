@@ -816,6 +816,25 @@ The student portal uses Nodemailer and Gmail SMTP for:
 - Personalized seat availability notifications.
 - Administrator device ONLINE/OFFLINE notifications.
 
+### Professional Email Templates
+
+SeatSense uses branded HTML email templates with plain-text
+fallbacks for:
+
+- Account verification and password reset codes.
+- Personalized seat availability notifications.
+- ESP32 offline alerts.
+- ESP32 connection recovery notifications.
+
+Device notifications include the device ID, zone, associated
+seats, previous and current status, detection time in Palestine,
+and recommended actions.
+
+Email templates are maintained separately in
+`application/auth/email-templates.cjs`.
+
+All four email types were successfully tested through Gmail SMTP.
+
 A Gmail App Password is required for this configuration.
 
 #### Create a Gmail App Password

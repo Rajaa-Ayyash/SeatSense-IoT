@@ -6,6 +6,11 @@ const path = require('node:path');
 const os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
 const { createAlerts } = require('./alerts.cjs');
+const {
+    verificationEmail,
+    availabilityEmail,
+    deviceEmail
+} = require('./email-templates.cjs');
 const { promisify } = require('node:util');
 const scrypt = promisify(crypto.scrypt);
 
@@ -230,35 +235,55 @@ if(require.main===module){
   const user=process.env.SEATSENSE_SMTP_USER, pass=process.env.SEATSENSE_SMTP_PASS?.replace(/\s+/g,'');
   if(!user||!pass){console.error('Set SEATSENSE_SMTP_USER and SEATSENSE_SMTP_PASS first.');process.exit(1);}
   const transport=createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user,pass},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:20000});
-  const sendCode=async(email,code)=>transport.sendMail({from:{name:'SeatSense',address:user},to:email,subject:'Your SeatSense verification code',text:'Your SeatSense verification code is '+code+'. It expires in five minutes. If you did not request this code, ignore this email.'});
-  const sendAlert=async(email,groups)=>{
-    const options=groups.map(g=>g.join(', ')).join(' | ');
-    const result=await transport.sendMail({from:{name:'SeatSense',address:user},to:email,subject:'SeatSense - Your matching seats are available!',
-      text:'Seats matching your SeatSense preferences are now available: '+options+'.\n\nAvailability can change; this is not a reservation. You can turn email alerts off from your SeatSense account.'});
-    if(!result.accepted?.length)throw Error('Recipient not accepted');
-  };
-    const ADMIN_EMAIL = (
-    process.env.SEATSENSE_ADMIN_ALERT_EMAIL || user
-   ).trim().toLowerCase();
-
-  const sendDeviceAlert=async(change)=>{
-    const online=change.newStatus==='ONLINE';
-    const result=await transport.sendMail({
-      from:{name:'SeatSense',address:user},
-      to:ADMIN_EMAIL,
-      subject:online?'SeatSense - Device ONLINE: '+change.deviceId:'SeatSense - Device OFFLINE: '+change.deviceId,
-      text:[
-        'SeatSense device status notification','',
-        'Device: '+change.deviceId,
-        'Previous status: '+change.previousStatus,
-        'New status: '+change.newStatus,
-        'Detected at: '+new Date(change.changedAt||Date.now()).toLocaleString('en-GB',{timeZone:'Asia/Hebron'}),
-        '',
-        online?'The device has reconnected and is reporting online.':'The device has stopped sending valid heartbeats and is marked offline.'
-      ].join('\n')
+const sendCode = async (email, code) => {
+    return transport.sendMail({
+        from: {
+            name: 'SeatSense',
+            address: user
+        },
+        to: email,
+        ...verificationEmail(code)
     });
-    if(!result.accepted?.some(address=>String(address).toLowerCase()===ADMIN_EMAIL))throw Error('Admin recipient not accepted');
-  };
+};
+
+
+const sendAlert = async (email, groups) => {
+    const result = await transport.sendMail({
+        from: {
+            name: 'SeatSense',
+            address: user
+        },
+        to: email,
+        ...availabilityEmail(groups)
+    });
+
+    if (!result.accepted?.length) {
+        throw Error('Recipient not accepted');
+    }
+};
+
+
+const ADMIN_EMAIL = (
+    process.env.SEATSENSE_ADMIN_ALERT_EMAIL || user
+).trim().toLowerCase();
+
+
+const sendDeviceAlert = async (change) => {
+    const result = await transport.sendMail({
+        from: {
+            name: 'SeatSense',
+            address: user
+        },
+        to: ADMIN_EMAIL,
+        ...deviceEmail(change)
+    });
+
+    if (!result.accepted?.some(
+        address => String(address).toLowerCase() === ADMIN_EMAIL
+    )) {
+        throw Error('Admin recipient not accepted');
+    }
+};
   const snapshot=async()=>{const r=await fetch('http://127.0.0.1:1881/seatsense-internal/snapshot',{signal:AbortSignal.timeout(3000)});if(!r.ok)throw Error('No data');return r.json();};
   const server=createPortal({sendCode,sendAlert,sendDeviceAlert,snapshot,databasePath:path.resolve(__dirname,'../../data/seatsense.db'),vuePath:path.join(runtime,'node_modules','vue','dist','vue.global.prod.js'),uiPath:path.join(__dirname,'student-ui.js'),cssPath:path.join(__dirname,'student-ui.css')});
   server.listen(1882,'127.0.0.1',()=>console.log('SeatSense student login: http://localhost:1882'));
