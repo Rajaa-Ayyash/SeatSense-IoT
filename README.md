@@ -1265,3 +1265,170 @@ The repository includes:
 - Project documentation.
 
 SeatSense demonstrates an end-to-end distributed IoT architecture with live monitoring, fault isolation, smart automation, authenticated application access, and historical decision support.
+
+---
+
+## Historical Availability Fallback
+
+SeatSense provides a historical availability estimation
+feature that maintains useful student guidance when
+real-time seat readings become unavailable.
+
+Instead of displaying outdated or unconfirmed readings
+as actual seat availability, the system analyzes previously
+recorded occupancy patterns stored in SQLite and provides
+clearly labeled zone-level estimates.
+
+### Operating Modes
+
+| Mode | Condition | System Behavior |
+|---|---|---|
+| LIVE | All eight seats have confirmed readings | Displays actual real-time seat availability and occupancy. |
+| PARTIAL | Some seats have confirmed readings | Uses confirmed readings only and excludes unknown seats from recommendations. |
+| HISTORICAL | All seats are unknown, or the live snapshot is unavailable or invalid, and sufficient historical data exists | Displays historical zone-level availability estimates. |
+| UNAVAILABLE | Live data is unavailable and historical data is insufficient or inaccessible | Displays an unavailable state without generating artificial estimates. |
+
+### Historical Estimation Method
+
+The historical estimation algorithm uses the existing
+`seat_history` table in the SeatSense SQLite database.
+
+The algorithm:
+
+1. Retrieves historical records from the previous 30 days.
+2. Accepts only complete snapshots containing all eight
+   correctly assigned seats.
+3. Excludes snapshots containing unknown statuses,
+   incomplete readings, invalid zone assignments,
+   or invalid timestamps.
+4. Selects one valid snapshot per five-minute time bucket
+   to reduce excessive sampling of frequently recorded states.
+5. Prioritizes historical samples from the same weekday
+   and hour when sufficient multi-day samples are available.
+6. Falls back to same-hour samples or recent historical
+   samples when more specific patterns are unavailable.
+7. Requires a minimum of three sampled windows before
+   generating estimates.
+8. Uses the Asia/Hebron timezone for historical time matching.
+
+The minimum sample requirement is intended for prototype
+demonstration and does not represent a guarantee of
+statistical reliability.
+
+### Estimation Metrics
+
+For each zone, the system calculates:
+
+- Estimated availability percentage: the average proportion
+  of available seats across the selected historical snapshots.
+- Estimated occupancy percentage: the complementary
+  proportion of occupied seats.
+- Historical frequency of at least one available seat:
+  the percentage of selected snapshots containing at
+  least one available seat in the zone.
+- Sample count and number of represented days.
+- Historical zone recommendation.
+
+The recommended zone is selected using historical free-seat
+frequency and average availability. Zones with no historical
+availability are not recommended.
+
+### Student Dashboard
+
+When historical estimation mode is active, the student
+dashboard displays:
+
+- A Historical Estimation Mode indicator.
+- Historical availability and occupancy percentages for
+  Zone A and Zone B.
+- Visual availability and occupancy bars.
+- The number of historical sampled windows and days.
+- Historical frequency of at least one free seat.
+- A suggested zone based on historical observations.
+- Clear warnings that estimates are not live availability.
+
+Individual seat statuses remain UNKNOWN until fresh,
+confirmed sensor readings are received.
+
+Live availability and occupancy metrics are displayed as
+N/A when no confirmed readings are available.
+
+### Automatic Recovery
+
+The dashboard continuously checks for updated seat data.
+
+When valid sensor readings become available again,
+the system automatically transitions from HISTORICAL
+or UNAVAILABLE mode to PARTIAL or LIVE mode without
+requiring a manual page refresh.
+
+Historical estimates are cached for up to 30 seconds
+to reduce repeated database queries. Confirmed live
+readings take priority over cached historical estimates.
+
+### API Integration
+
+The existing authenticated student endpoint:
+
+    GET /api/seats
+
+provides the following additional fields:
+
+- `dataMode`
+- `fallbackReason`
+- `historicalEstimate`
+
+Supported fallback reasons include:
+
+- `ALL_SEATS_UNKNOWN`
+- `LIVE_DATA_UNAVAILABLE`
+- `INVALID_SNAPSHOT`
+
+Historical estimation does not replace individual live
+seat statuses or create confirmed availability.
+
+The existing student email alert system continues to
+use actual live snapshot data.
+
+### Implementation Files
+
+| File | Responsibility |
+|---|---|
+| `application/analytics/historical-fallback.cjs` | Historical sampling, statistical estimation, and zone recommendations. |
+| `application/auth/student-snapshot.cjs` | Live data validation, fallback mode selection, caching, and recovery. |
+| `application/auth/portal.cjs` | Integration with the authenticated student API. |
+| `application/auth/student-ui.js` | Historical estimation display and automatic UI mode transitions. |
+| `application/auth/student-ui.css` | Responsive historical estimation interface styling. |
+| `application/tests/test_historical_fallback.cjs` | Historical estimation automated tests. |
+| `application/tests/test_student_snapshot.cjs` | Student snapshot and fallback automated tests. |
+
+### Validation
+
+The feature was successfully validated using:
+
+- Four simulated ESP32 devices and eight seats.
+- Partial device recovery.
+- Full device recovery.
+- Complete sensor communication loss.
+- Node-RED service interruption.
+- Automatic recovery after Node-RED restart.
+- Insufficient historical data scenarios.
+- Invalid live snapshot and database failure scenarios.
+
+All 42 automated tests across the existing system and
+the historical fallback feature passed.
+
+### Limitations
+
+Historical estimates are based on previously recorded
+observations, including simulation and test readings.
+
+They are not guaranteed predictions, confirmed seat
+availability, or reservations.
+
+Historical fallback requires the student portal and
+historical database to remain accessible.
+
+The reliability of historical estimates depends on the
+quantity, quality, and representativeness of collected
+occupancy data.
