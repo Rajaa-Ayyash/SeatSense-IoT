@@ -7,6 +7,9 @@ const os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
 const { createAlerts } = require('./alerts.cjs');
 const {
+    createStudentSnapshotProvider
+} = require('./student-snapshot.cjs');
+const {
     verificationEmail,
     availabilityEmail,
     deviceEmail
@@ -27,6 +30,11 @@ function createPortal({sendCode, sendAlert, sendDeviceAlert, snapshot, vuePath, 
   const db = new DatabaseSync(databasePath);
   db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS auth_users (email TEXT PRIMARY KEY, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)');
   const alerts=createAlerts({db,snapshot,sendAlert,now});
+  const studentSnapshot = createStudentSnapshotProvider({
+      db,
+      snapshot,
+      now
+  });
   const lookup = db.prepare('SELECT * FROM auth_users WHERE email=?');
   const insert = db.prepare('INSERT INTO auth_users(email,salt,password_hash,created_at,updated_at) VALUES(?,?,?,?,?)');
   const update = db.prepare('UPDATE auth_users SET salt=?,password_hash=?,updated_at=? WHERE email=?');
@@ -218,7 +226,23 @@ input[aria-invalid="true"]:focus-visible{outline-color:#dc2626}
         catch{return json(res,400,{error:'Could not save preferences. Check your selected seat, zone and times.'});}
       }
       if(req.method==='POST'&&p==='/api/subscription/disable')return json(res,200,alerts.disable(auth.email));
-      if(req.method==='GET'&&p==='/api/seats'){try{return json(res,200,await snapshot());}catch{return json(res,503,{error:'Live data unavailable'});}}
+      if (req.method === 'GET' && p === '/api/seats') {
+
+          try {
+
+              const payload = await studentSnapshot();
+
+              return json(res, 200, payload);
+
+          } catch {
+
+              return json(res, 503, {
+                  error: 'Seat data unavailable'
+              });
+
+          }
+
+      }
       const assets={'/vue.js':[vuePath,'text/javascript; charset=utf-8'],'/ui.js':[uiPath,'text/javascript; charset=utf-8'],'/ui.css':[cssPath,'text/css; charset=utf-8']};
       if(req.method==='GET'&&Object.hasOwn(assets,p)){const [file,type]=assets[p];return reply(res,200,type,fs.readFileSync(file));}
       return json(res,404,{error:'Not found'});
