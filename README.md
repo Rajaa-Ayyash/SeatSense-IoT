@@ -1,76 +1,194 @@
+﻿
 # SeatSense IoT
+
 ### Smart Campus Seat Finder
 
-An end-to-end Internet of Things system for real-time campus seat occupancy monitoring, personalized availability notifications, and historical space utilization analytics.
+An end-to-end Internet of Things system for real-time campus seat occupancy monitoring, personalized availability notifications, fault detection, and historical space utilization analytics.
 
 Developed for the Internet of Things course at An-Najah National University.
 
+---
+
 ## Project Overview
 
-SeatSense helps university students find available study seats without physically searching for them. It also provides administrators with historical information to support campus space management.
+SeatSense helps university students find available study seats without physically searching for them. It also provides administrators with historical information to support campus space management and improve resource utilization.
 
-The integrated prototype monitors eight seats across two zones using four simulated ESP32 devices.
+The integrated prototype monitors eight seats across two zones using four simulated ESP32 devices. Each device is responsible for two seats and communicates with the central system independently.
+
+The system combines embedded sensing, edge processing, MQTT communication, middleware validation, smart automation, persistent storage, secure account management for the local prototype, and interactive application interfaces.
+
+---
 
 ## Key Features
 
-- Real-time monitoring of available, occupied, and unknown seats.
-- Ultrasonic distance sensing and edge-based occupancy detection.
-- Sensor calibration, hysteresis, and stable-reading filtering.
-- MQTT communication with automatic reconnection.
-- Device heartbeat monitoring and isolated failure recovery.
-- Interactive student dashboard and zone recommendations.
-- Specific-seat, group, and adjacent-seat preferences.
+### Embedded Systems
+
+- Real-time seat occupancy monitoring.
+- Ultrasonic distance sensing using HC-SR04 sensors.
+- Edge-based occupancy detection.
+- Sensor calibration.
+- Threshold-based occupancy classification.
+- Hysteresis and stable-reading filtering.
+- LED-based seat status indication.
+- Invalid sensor reading detection.
+- Four independently simulated ESP32 devices.
+
+### Communication and Middleware
+
+- MQTT-based device communication.
+- External HiveMQ broker and local Mosquitto bridge.
+- Automatic MQTT reconnection.
+- Device heartbeat monitoring.
+- MQTT Last Will and Testament.
+- Retained-message handling.
+- Message validation and seat ownership verification.
+- Independent device and seat timeout detection.
+- Centralized state management.
+- Isolated device and sensor failure handling.
+- Recovery based on fresh, valid readings.
+- Periodic and event-driven state snapshots.
+
+### Smart Applications
+
+- Interactive student dashboard.
+- Real-time seat map and occupancy counters.
+- Zone filtering and recommendations.
+- Specific-seat preferences.
+- Group and adjacent-seat matching.
 - Personalized notification schedules.
-- Demo email subscriptions and notification previews.
+- In-app availability notifications.
+- Real email availability notifications.
+- Student account registration and authentication.
+- University email verification using OTP.
+- Password reset through email verification.
+- Protected administrator dashboard.
+- Administrator device ONLINE/OFFLINE email notifications.
+- Prevention of repeated availability alerts.
+
+### Data and Analytics
+
 - SQLite historical data persistence.
-- Administrative occupancy analytics and estimated seat usage durations.
+- Duplicate history-record prevention.
+- Historical occupancy statistics.
+- Occupancy trend visualization.
+- Zone comparison.
+- Average, peak, and minimum occupancy.
+- Peak sampled hour detection.
+- Estimated occupied and available durations per seat.
+- Student account and email notification statistics.
 - Automated regression testing.
+
+---
 
 ## System Architecture
 
 ```mermaid
 flowchart TD
-    A["4 ESP32 Devices / 8 Ultrasonic Sensors"]
-    B["Wi-Fi and HiveMQ Public Broker"]
-    C["Local Mosquitto Bridge"]
-    D["Node-RED Validation and State Management"]
-    E["Smart Automation and Recommendation Engine"]
-    F["SQLite Database"]
-    G["Student Dashboard"]
-    H["Admin Dashboard"]
-    I["Notification and Email Preview"]
+    subgraph Perception["Perception Layer"]
+        D1["ESP32-01 — Seats S1 and S2"]
+        D2["ESP32-02 — Seats S3 and S4"]
+        D3["ESP32-03 — Seats S5 and S6"]
+        D4["ESP32-04 — Seats S7 and S8"]
+    end
 
-    A --> B --> C --> D --> E
-    E --> G
-    E --> F
-    F --> H
-    E --> I
+    subgraph Communication["Transport Layer"]
+        HIVE["HiveMQ Public MQTT Broker"]
+        MOSQ["Local Mosquitto MQTT Bridge"]
+    end
+
+    subgraph Processing["Processing Layer"]
+        VALID["Message Validation"]
+        STATE["State Manager and Failure Detection"]
+        AUTO["Smart Automation"]
+        SNAP["Live Snapshot API"]
+        DB[("SQLite Database")]
+    end
+
+    subgraph Application["Application Layer"]
+        STUDENT["Authenticated Student Portal"]
+        ADMIN["Authenticated Admin Portal"]
+        EMAIL["SMTP Email Notifications"]
+    end
+
+    subgraph Business["Business Layer"]
+        EXPERIENCE["Student Experience"]
+        SPACE["Campus Space Utilization"]
+        DECISION["Management Decision Support"]
+    end
+
+    D1 --> HIVE
+    D2 --> HIVE
+    D3 --> HIVE
+    D4 --> HIVE
+
+    HIVE --> MOSQ
+    MOSQ --> VALID
+    VALID --> STATE
+    STATE --> AUTO
+    STATE --> SNAP
+    STATE --> EMAIL
+    AUTO --> DB
+
+    SNAP --> STUDENT
+    STUDENT --> EMAIL
+    STUDENT --> DB
+    DB --> ADMIN
+
+    STUDENT --> EXPERIENCE
+    ADMIN --> SPACE
+    ADMIN --> DECISION
 ```
 
 ### Five-Layer IoT Architecture
 
 | Layer | Implementation |
 |---|---|
-| Perception | ESP32, HC-SR04 sensors, LEDs |
-| Transport | Wi-Fi, MQTT, HiveMQ, Mosquitto bridge |
-| Processing | Node-RED validation, state management, SQLite |
-| Application | Student dashboard, notifications, admin dashboard |
-| Business | Seat availability, campus utilization, decision support |
+| Perception | ESP32 controllers, HC-SR04 ultrasonic sensors, LEDs, calibration and edge processing |
+| Transport | Wi-Fi, MQTT, HiveMQ, local Mosquitto bridge |
+| Processing | Node-RED validation, state management, failure detection, automation, and SQLite |
+| Application | Student portal, admin portal, personalized notifications, and historical analytics |
+| Business | Seat availability, campus space utilization, improved student experience, and decision support |
+
+### Distributed Device Architecture
+
+The system uses four ESP32 devices instead of a single centralized controller.
+
+Each ESP32 independently monitors two seats.
+
+This architecture provides:
+
+- Fault isolation.
+- Reduced impact of individual device failures.
+- Independent communication and recovery.
+- Improved scalability.
+- Reusable embedded software.
+- Balanced hardware cost and system complexity.
+
+If one ESP32 device disconnects, only its two assigned seats become unknown. Other devices continue operating normally, provided the shared communication and processing infrastructure remains available.
+
+---
 
 ## Technology Stack
 
 | Technology | Purpose |
 |---|---|
 | ESP32 / Arduino C++ | Embedded programming and edge processing |
+| HC-SR04 | Ultrasonic distance measurement |
 | Wokwi | Hardware simulation |
 | MQTT / PubSubClient | Lightweight device communication |
 | HiveMQ | External MQTT connectivity |
 | Eclipse Mosquitto | Local MQTT broker and bridge |
-| Node-RED | Processing, automation, and system integration |
-| SQLite | Persistent history and subscriptions |
-| FlowFuse Dashboard 2.0 | Interactive user interfaces |
-| JavaScript / Python | Automation and regression testing |
+| Node-RED | Processing, automation, state management, and system integration |
+| SQLite | Persistent history, accounts, and notification preferences |
+| FlowFuse Dashboard 2.0 | Node-RED interactive dashboard components |
+| Node.js | Student and administrator application servers |
+| JavaScript / Vue.js | Interactive application interfaces |
+| Nodemailer | Email delivery using SMTP |
+| Node.js Crypto | Password hashing and OTP security |
+| Python | Database initialization and regression testing |
 | Git / GitHub | Version control and team collaboration |
+
+---
 
 ## Device Mapping and Live Simulations
 
@@ -83,6 +201,42 @@ flowchart TD
 
 Each ESP32 owns two seats and uses a distinct device identifier.
 
+### Device Distribution
+
+```text
+Zone A
+├── ESP32-01
+│   ├── S1
+│   └── S2
+└── ESP32-02
+    ├── S3
+    └── S4
+
+Zone B
+├── ESP32-03
+│   ├── S5
+│   └── S6
+└── ESP32-04
+    ├── S7
+    └── S8
+```
+
+### Sensor Processing
+
+| Parameter | Value |
+|---|---|
+| Occupied threshold | Distance <= 25 cm |
+| Available threshold | Distance >= 35 cm |
+| Hysteresis interval | Between 25 cm and 35 cm |
+| Required stable readings | 3 |
+| Sensor reading interval | 1 second |
+
+The hysteresis interval prevents unstable occupancy changes when the sensor reading fluctuates around the classification thresholds.
+
+If a seat already has a confirmed state, readings within the hysteresis interval preserve that state. If no confirmed state exists, the seat remains unknown until valid, decisive readings establish its state.
+
+Invalid distance readings are handled separately and are not treated as confirmed availability.
+
 ### Seat States
 
 | State | Meaning |
@@ -91,183 +245,35 @@ Each ESP32 owns two seats and uses a distinct device identifier.
 | OCCUPIED | Confirmed occupied seat |
 | UNKNOWN | Missing, stale, or invalid sensor information |
 
-Unknown seats are never recommended as available. When a device disconnects, only its assigned seats become unknown. Recovery requires fresh sensor readings.
+Unknown seats are never recommended as available.
 
-## Application Interfaces
+When a device disconnects, only its assigned seats become unknown. Recovery requires fresh sensor readings rather than relying solely on a restored heartbeat.
 
-### Student Dashboard
+---
 
-- Live seat map.
-- Availability and occupancy counters.
-- Zone filtering and recommendations.
-- Individual and group seating preferences.
-- Personalized alerts and notification schedules.
-- Demo email subscription management.
+## MQTT Communication
 
-### Admin Dashboard
+SeatSense uses MQTT to transmit sensor-derived occupancy states, device heartbeats, and device status messages.
 
-- Historical occupancy statistics.
-- Total records and snapshots.
-- Average, peak, and minimum occupancy.
-- Peak sampled hour.
-- Occupancy trend and zone comparison.
-- Estimated occupied and available durations per seat.
-
-Historical occupancy statistics use complete snapshots only. Partial readings are identified as confirmed minimum occupancy, while entirely unknown snapshots are displayed as no data.
-
-## Repository Structure
+### Communication Path
 
 ```text
-SeatSense-IoT/
-|-- embedded/
-|   |-- firmware/
-|   |-- simulation/
-|   `-- tests/
-|-- middleware/
-|   |-- esp32-communication/
-|   |-- mqtt/
-|   |-- node-red/
-|   |-- database/
-|   `-- tests/
-|-- application/
-|   |-- automation/
-|   |-- dashboard/
-|   |-- analytics/
-|   `-- tests/
-|-- integration/
-|   |-- build-flows.cjs
-|   |-- prepare-wokwi.cjs
-|   |-- complete-flows.json
-|   `-- prepare-runtime.cjs
-|-- shared/
-|-- docs/
-`-- README.md
+ESP32 Devices
+      |
+      | MQTT over simulated Wi-Fi
+      v
+HiveMQ Public Broker
+      |
+      | MQTT Bridge
+      v
+Local Mosquitto Broker
+      |
+      | MQTT Subscription
+      v
+Node-RED Middleware
 ```
 
-## Getting Started
-
-### Prerequisites
-
-- Node.js and npm.
-- Node-RED.
-- Eclipse Mosquitto.
-- Python 3.
-- Internet access for the Wokwi simulations and MQTT bridge.
-
-### 1. Clone the repository
-
-```powershell
-git clone https://github.com/Rajaa-Ayyash/SeatSense-IoT.git
-cd SeatSense-IoT
-git switch integration/seatsense
-```
-
-### 2. Install Node-RED
-
-```powershell
-npm install -g node-red
-```
-
-### 3. Prepare the integrated flow
-
-```powershell
-node integration/build-flows.cjs
-```
-
-### 4. Set up an isolated Node-RED runtime
-
-```powershell
-$runtime = Join-Path $HOME ".node-red-seatsense-demo"
-
-New-Item -ItemType Directory -Force $runtime | Out-Null
-
-npm install --prefix "$runtime" @flowfuse/node-red-dashboard@1.41.0 node-red-node-sqlite@3.0.0 node-red-node-email@5.5.2
-
-node integration/prepare-runtime.cjs "$runtime"
-```
-
-The runtime preparation script creates a local flow file with an absolute SQLite database path. It does not overwrite existing flows unless explicitly requested.
-
-### 5. Initialize the database
-
-```powershell
-python -c "import sqlite3,pathlib; p=pathlib.Path('data'); p.mkdir(exist_ok=True); db=sqlite3.connect(p/'seatsense.db'); db.executescript(pathlib.Path('middleware/database/schema.sql').read_text(encoding='utf-8-sig')); db.close()"
-```
-
-### 6. Start the MQTT broker
-
-Open a separate terminal and run:
-
-```powershell
-mosquitto -c middleware/mqtt/mosquitto.conf -v
-```
-
-Keep this terminal running.
-
-### 7. Start Node-RED
-
-```powershell
-node-red --userDir "$runtime" --port 1881 flows.json
-```
-
-### 8. Create the administrator account
-
-In a new PowerShell terminal, from the project folder, choose a strong password (at least 12 characters) and run:
-
-```powershell
-$env:SEATSENSE_ADMIN_EMAIL = "dana.morgan@gmail.com"
-$env:SEATSENSE_ADMIN_PASSWORD = "Choose-A-Strong-Password-Here"
-node application/auth/create-admin.cjs
-Remove-Item Env:\SEATSENSE_ADMIN_PASSWORD
-```
-
-The administrator account is stored separately from student accounts. There is no public admin registration or password-reset route. To change the admin password, run the same setup command with a new password.
-
-### 9. Start the administrator portal
-
-Keep Node-RED running. In another PowerShell terminal, from the project folder, run:
-
-```powershell
-node application/auth/admin.cjs
-```
-
-Open `http://localhost:1883`. The administrator dashboard is served only after a successful sign-in. The old unauthenticated Admin Dashboard page has been removed from the Node-RED Dashboard flow. The admin portal listens on `127.0.0.1` and is intended for the local demo environment. Do not expose the Node-RED editor or either local portal directly to the public internet.
-
-**If you already prepared the demo runtime before this update:** stop Node-RED first, then regenerate the runtime flow so the old admin page is removed (the script creates a backup):
-
-```powershell
-node integration/build-flows.cjs
-node integration/prepare-runtime.cjs "$runtime" --replace
-```
-
-Restart Node-RED after that.
-
-### 10. Open the application
-
-| Interface | Address |
-|---|---|
-| Node-RED Editor | http://localhost:1881 |
-| Student Dashboard | http://localhost:1881/dashboard/page1 |
-| Admin Login & Dashboard | http://localhost:1883 |
-
-### 11. Start the Wokwi devices
-
-Open the four simulation links above and start their simulations.
-
-For an initial mixed-occupancy scenario:
-
-| Device | First Sensor | Second Sensor |
-|---|---:|---:|
-| ESP32-01 | 15 cm | 50 cm |
-| ESP32-02 | 50 cm | 15 cm |
-| ESP32-03 | 15 cm | 50 cm |
-| ESP32-04 | 50 cm | 15 cm |
-
-Expected result: four available seats, four occupied seats, no unknown seats, and 50% occupancy.
-
-Keep the simulation windows visible to reduce browser background throttling.
-
-## MQTT Configuration
+### MQTT Configuration
 
 | Parameter | Demo Configuration |
 |---|---|
@@ -279,87 +285,964 @@ Keep the simulation windows visible to reduce browser background throttling.
 | Heartbeat interval | 10 seconds |
 | Device timeout | 30 seconds |
 | Seat timeout | 30 seconds |
-| Periodic snapshot | 30 seconds |
+| Periodic snapshot interval | 30 seconds |
+| Bridge keepalive interval | 15 seconds |
 
-See the [MQTT Integration Contract](shared/mqtt-contracts/README.md) and [Application Integration Contract](docs/integration/application-contract.md).
+### MQTT Topics
+
+| Topic | Purpose |
+|---|---|
+| `seatsense/nnu/demo-7f39a/v1/seats/+/status` | Seat status messages |
+| `seatsense/nnu/demo-7f39a/v1/devices/+/heartbeat` | Device heartbeat messages |
+| `seatsense/nnu/demo-7f39a/v1/devices/+/status` | Device connection status |
+
+Refer to the shared contracts for message formats, validation requirements, and integration rules:
+
+- [MQTT Integration Contract](shared/mqtt-contracts/README.md)
+- [Application Integration Contract](docs/integration/application-contract.md)
+
+---
+
+## Failure Detection and Recovery
+
+SeatSense distinguishes between device communication failures and individual sensor failures.
+
+| Failure Scenario | System Behavior |
+|---|---|
+| Invalid sensor reading | The affected seat becomes UNKNOWN |
+| Stale seat reading | The affected seat becomes UNKNOWN |
+| ESP32 heartbeat timeout | The device becomes OFFLINE and its assigned seats become UNKNOWN |
+| Individual ESP32 failure | Other ESP32 devices continue operating |
+| Local MQTT connection failure | The middleware invalidates affected device states |
+| Device reconnection | Device status changes to ONLINE after a valid heartbeat |
+| Recovery of seat readings | Seat availability is restored only after fresh, valid data |
+| All seats unknown | The application reports that no confirmed seat availability exists |
+
+### Administrator Device Notifications
+
+The system sends an administrator email when a monitored device changes its status.
+
+Supported notifications include:
+
+- Device OFFLINE.
+- Device ONLINE.
+- Device identifier.
+- Previous device status.
+- New device status.
+- Detection timestamp.
+
+The administrator notification recipient is configurable through the `SEATSENSE_ADMIN_ALERT_EMAIL` environment variable.
+
+If no separate alert recipient is configured, the SMTP sender address is used.
+
+### Current Failure-Handling Scope
+
+The reviewed implementation supports device-state email notifications and isolated sensor failure detection.
+
+A separate timed maintenance notification for a seat that continuously remains UNKNOWN has not been verified in the current integrated version.
+
+Historical occupancy fallback during widespread loss of live data is a planned enhancement and is not yet an implemented feature.
+
+---
+
+## Application Interfaces
+
+SeatSense provides two separate authenticated application interfaces.
+
+### Student Portal
+
+The student portal allows students to register and sign in using their university email address.
+
+#### Authentication Features
+
+- University email domain validation.
+- Registration restricted to `@stu.najah.edu`.
+- Six-digit email verification codes.
+- OTP expiration after five minutes.
+- Password creation after email verification.
+- Password reset using email verification.
+- Password hashing using a salted scrypt hash.
+- Session-based authentication.
+- Logout and session invalidation.
+- Rate limiting for authentication attempts.
+
+#### Student Dashboard Features
+
+- Live seat map.
+- Availability and occupancy counters.
+- Available, occupied, and unknown seat indicators.
+- Zone filtering.
+- Recommended study zones.
+- Individual seat selection.
+- Specific-seat preferences.
+- Group seating preferences.
+- Adjacent-seat matching.
+- Personalized notification schedules.
+- In-app seat availability notifications.
+- Email availability subscriptions.
+- Saved notification preferences.
+- Real email notifications for matching available seats.
+
+SeatSense availability notifications do not reserve seats. Seat availability may change before a student reaches the study area.
+
+### Administrator Portal
+
+The administrator portal provides protected access to campus space analytics.
+
+Administrator accounts are created locally by an authorized project operator. Public administrator registration and public administrator password-reset routes are not provided.
+
+#### Administrator Dashboard Features
+
+- Latest recorded occupancy.
+- Total seat count.
+- Confirmed available and occupied seats.
+- Historical occupancy statistics.
+- Total records and snapshots.
+- Average, peak, and minimum occupancy.
+- Peak sampled hour.
+- Occupancy trend visualization.
+- Zone comparison.
+- Estimated occupied and available durations per seat.
+- Registered student account statistics.
+- Enabled email alert statistics.
+- Successfully notified account statistics.
+
+Historical occupancy statistics use complete snapshots only.
+
+Partial readings are identified as confirmed minimum occupancy, while entirely unknown snapshots are treated as unavailable data.
+
+Estimated seat usage durations are calculated from consecutive known readings. Unknown intervals and excessive gaps between readings are excluded.
+
+Historical occupancy averages are snapshot-based and are not presented as time-weighted measurements.
+
+---
+
+## Data Storage
+
+SeatSense uses SQLite for persistent data storage.
+
+The database stores:
+
+- Historical seat states.
+- Periodic and event-driven snapshots.
+- Notification subscriptions.
+- Student accounts.
+- Administrator accounts.
+- Student alert preferences.
+- Notification delivery information.
+
+### Data Integrity
+
+- duplicate historical seat records are prevented using database constraints.
+- Current live device and seat states are managed by the Node-RED middleware.
+- Historical records remain available after application or runtime restarts.
+- Unknown readings are stored as unknown rather than incorrectly classified as available.
+- User credentials are not stored as plaintext passwords.
+- Historical test readings may be present in the local demonstration database.
+
+The database schema is available at:
+
+[SQLite Database Schema](middleware/database/schema.sql)
+
+Authentication-related tables are initialized by their respective application services.
+
+The SQLite database file is local runtime data and must not be committed to the repository.
+
+---
+
+## Repository Structure
+
+```text
+SeatSense-IoT/
+|
+|-- embedded/
+|   |-- firmware/
+|   |-- simulation/
+|   `-- tests/
+|
+|-- middleware/
+|   |-- esp32-communication/
+|   |-- mqtt/
+|   |-- node-red/
+|   |-- database/
+|   `-- tests/
+|
+|-- application/
+|   |-- auth/
+|   |   |-- admin.cjs
+|   |   |-- admin-ui.js
+|   |   |-- admin.css
+|   |   |-- alerts.cjs
+|   |   |-- create-admin.cjs
+|   |   |-- portal.cjs
+|   |   |-- student-ui.js
+|   |   `-- student-ui.css
+|   |
+|   |-- automation/
+|   |-- dashboard/
+|   |-- analytics/
+|   `-- tests/
+|
+|-- integration/
+|   |-- build-flows.cjs
+|   |-- prepare-wokwi.cjs
+|   |-- complete-flows.json
+|   `-- prepare-runtime.cjs
+|
+|-- shared/
+|   `-- mqtt-contracts/
+|
+|-- docs/
+|   `-- integration/
+|
+|-- data/                # Local runtime database; ignored by Git
+|
+|-- .env.example
+|-- .gitattributes
+|-- .gitignore
+`-- README.md
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+The following tools are required:
+
+- Git.
+- Node.js with support for `node:sqlite` (Node.js 24 or newer is recommended for this setup).
+- npm.
+- Node-RED.
+- Eclipse Mosquitto.
+- Python 3.
+- A modern web browser.
+- Internet access for Wokwi and the external MQTT broker.
+- A Gmail account with an App Password for real SMTP notifications.
+
+The project has been tested on Windows using PowerShell.
+
+Run the following commands from the project directory unless otherwise stated.
+
+---
+
+### 1. Clone the Repository
+
+```powershell
+git clone https://github.com/Rajaa-Ayyash/SeatSense-IoT.git
+
+cd SeatSense-IoT
+
+git switch integration/seatsense
+```
+
+The `integration/seatsense` branch contains the integrated prototype.
+
+If the repository has already been cloned, fetch and update the required branch after confirming that the working tree is clean.
+
+---
+
+### 2. Install Node-RED
+
+```powershell
+npm.cmd install -g node-red
+```
+
+On Windows, using `npm.cmd` avoids PowerShell script execution-policy issues affecting `npm.ps1`.
+
+If Node-RED is already installed, this step can be skipped.
+
+---
+
+### 3. Prepare the Integrated Flow
+
+```powershell
+node integration/build-flows.cjs
+```
+
+This script builds the integrated Node-RED flow from the project modules.
+
+The generated flow is stored in:
+
+```text
+integration/complete-flows.json
+```
+
+Expected output includes:
+
+```text
+SUCCESS: Admin device alert bridge added.
+PASS: Application snapshot compatibility
+SUCCESS: Integrated Node-RED flow generated.
+```
+
+---
+
+### 4. Set Up an Isolated Node-RED Runtime
+
+Create the runtime directory expected by the student portal:
+
+```powershell
+$runtime = Join-Path $HOME ".node-red-seatsense-main"
+
+New-Item -ItemType Directory -Force $runtime | Out-Null
+```
+
+Install the required runtime packages:
+
+```powershell
+npm.cmd install --prefix "$runtime" @flowfuse/node-red-dashboard@1.41.0 node-red-node-sqlite@3.0.0 node-red-node-email@5.5.2 nodemailer vue@3
+```
+
+Prepare the runtime:
+
+```powershell
+node integration/prepare-runtime.cjs "$runtime"
+```
+
+The runtime preparation script:
+
+- Creates a local Node-RED flow file.
+- Configures the absolute SQLite database path.
+- Keeps runtime files outside the Git repository.
+- Does not overwrite an existing runtime flow unless explicitly requested.
+
+Expected output:
+
+```text
+Runtime: C:\Users\<username>\.node-red-seatsense-main
+Database: <project-directory>\data\seatsense.db
+SUCCESS: Runtime flow prepared.
+```
+
+#### Updating an Existing Runtime
+
+Stop Node-RED before updating its runtime flow.
+
+```powershell
+$runtime = Join-Path $HOME ".node-red-seatsense-main"
+
+node integration/build-flows.cjs
+
+node integration/prepare-runtime.cjs "$runtime" --replace
+```
+
+The preparation script creates a backup of the existing runtime flow before replacing it.
+
+Restart Node-RED after the update.
+
+Do not manually delete the SQLite database when updating the runtime.
+
+---
+
+### 5. Initialize the Database
+
+For a fresh setup, run:
+
+```powershell
+python -c "import sqlite3,pathlib; p=pathlib.Path('data'); p.mkdir(exist_ok=True); db=sqlite3.connect(p/'seatsense.db'); db.executescript(pathlib.Path('middleware/database/schema.sql').read_text(encoding='utf-8-sig')); db.close()"
+```
+
+The database is stored at:
+
+```text
+data/seatsense.db
+```
+
+If an existing database contains required historical records, create a backup before performing schema or application updates.
+
+#### Database Backup
+
+```powershell
+$backupDir = Join-Path $HOME "SeatSense-Backups"
+
+New-Item -ItemType Directory -Force $backupDir | Out-Null
+
+$backup = Join-Path $backupDir "seatsense-$(Get-Date -Format yyyyMMdd-HHmmss).db"
+
+python -c "import sqlite3,sys; s=sqlite3.connect('data/seatsense.db'); d=sqlite3.connect(sys.argv[1]); s.backup(d); print('Backup integrity:', d.execute('PRAGMA integrity_check').fetchone()[0]); d.close(); s.close()" "$backup"
+```
+
+Expected result:
+
+```text
+Backup integrity: ok
+```
+
+---
+
+### 6. Start the MQTT Broker
+
+Open a separate terminal from the repository root.
+
+If Mosquitto is available in the system PATH:
+
+```powershell
+mosquitto -c middleware/mqtt/mosquitto.conf -v
+```
+
+If Mosquitto is installed in the default Windows directory but is not available in the PATH:
+
+```powershell
+& "C:\Program Files\mosquitto\mosquitto.exe" -c ".\middleware\mqtt\mosquitto.conf" -v
+```
+
+The SeatSense Mosquitto configuration uses local port `1884` and connects to the external HiveMQ broker.
+
+Keep this terminal running.
+
+Avoid running multiple instances of the same public MQTT bridge configuration simultaneously, because they use the same remote bridge client identifier.
+
+---
+
+### 7. Start Node-RED
+
+Open another terminal from the repository root.
+
+```powershell
+$runtime = Join-Path $HOME ".node-red-seatsense-main"
+
+node-red.cmd --userDir "$runtime" --port 1881 flows.json
+```
+
+Keep this terminal running.
+
+Node-RED Editor:
+
+```text
+http://localhost:1881
+```
+
+The Node-RED middleware manages device communication, validation, seat states, failure detection, automation, and historical snapshots.
+
+#### Verify the Live Snapshot API
+
+Open another PowerShell terminal and run:
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:1881/seatsense-internal/snapshot" | ConvertTo-Json -Depth 8
+```
+
+Before the ESP32 simulations start sending valid data, all seats may appear as UNKNOWN.
+
+This is expected behavior.
+
+---
+
+### 8. Create an Administrator Account
+
+Open another terminal from the repository root.
+
+Choose an administrator email and a strong password of at least 12 characters.
+
+```powershell
+$env:SEATSENSE_ADMIN_EMAIL = Read-Host "Administrator email"
+
+$password = Read-Host "Administrator password" -AsSecureString
+
+$env:SEATSENSE_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $password).Password
+
+node application/auth/create-admin.cjs
+
+Remove-Item Env:\SEATSENSE_ADMIN_PASSWORD
+```
+
+The administrator account is stored separately from student accounts.
+
+Expected output:
+
+```text
+SUCCESS: Admin account created/updated
+The password is stored as a salted scrypt hash in the SeatSense database.
+```
+
+Administrator authentication does not require university email OTP verification.
+
+To change an administrator password, run the same setup command with the intended administrator email and a new password.
+
+The administrator login email and the email address receiving fault notifications are separate settings.
+
+---
+
+### 9. Start the Administrator Portal
+
+Keep Node-RED running.
+
+The administrator portal uses port `1883` by default:
+
+```powershell
+node application/auth/admin.cjs
+```
+
+Default address:
+
+```text
+http://localhost:1883
+```
+
+#### Alternative Port on Windows
+
+If port `1883` is already in use by the Mosquitto Windows Service, configure the administrator portal to use port `1885`:
+
+```powershell
+$env:SEATSENSE_ADMIN_PORT = "1885"
+
+node application/auth/admin.cjs
+```
+
+Alternative address:
+
+```text
+http://localhost:1885
+```
+
+Sign in using the administrator account created in the previous step.
+
+The old unauthenticated administrator dashboard page has been removed from the integrated Node-RED dashboard flow.
+
+The administrator portal listens on localhost and is intended for the local demonstration environment.
+
+Keep this terminal running.
+
+---
+
+### 10. Configure SMTP Email Delivery
+
+The student portal uses Nodemailer and Gmail SMTP for:
+
+- Student email verification.
+- Password reset verification.
+- Personalized seat availability notifications.
+- Administrator device ONLINE/OFFLINE notifications.
+
+A Gmail App Password is required for this configuration.
+
+#### Create a Gmail App Password
+
+1. Sign in to a Gmail account owned by the project operator.
+2. Enable Google 2-Step Verification.
+3. Open [Google App Passwords](https://myaccount.google.com/apppasswords).
+4. Create an App Password for SeatSense.
+5. Store the generated password securely.
+
+Use a dedicated project email account where possible.
+
+Never use a team member's personal account credentials without authorization.
+
+Never commit Gmail passwords, App Passwords, local databases, or authentication credentials to GitHub.
+
+#### SMTP Environment Variables
+
+| Variable | Purpose |
+|---|---|
+| `SEATSENSE_SMTP_USER` | Gmail sender address |
+| `SEATSENSE_SMTP_PASS` | Gmail App Password |
+| `SEATSENSE_ADMIN_ALERT_EMAIL` | Administrator fault notification recipient |
+
+The administrator alert recipient may be different from the SMTP sender address.
+
+---
+
+### 11. Start the Student Portal
+
+Open a separate PowerShell terminal from the repository root.
+
+```powershell
+$env:SEATSENSE_SMTP_USER = Read-Host "Enter Gmail address"
+
+$appPassword = Read-Host "Enter Gmail App Password" -AsSecureString
+
+$env:SEATSENSE_SMTP_PASS = [System.Net.NetworkCredential]::new("", $appPassword).Password
+
+$env:SEATSENSE_ADMIN_ALERT_EMAIL = $env:SEATSENSE_SMTP_USER
+
+node application/auth/portal.cjs
+```
+
+The example above uses the Gmail sender address as the administrator notification recipient.
+
+To configure a different administrator recipient, set `SEATSENSE_ADMIN_ALERT_EMAIL` to the intended email address before starting the portal.
+
+Expected output:
+
+```text
+SeatSense student login: http://localhost:1882
+SMTP connection verified.
+```
+
+Open:
+
+```text
+http://localhost:1882
+```
+
+Create a student account using a valid university email address ending in:
+
+```text
+@stu.najah.edu
+```
+
+Complete OTP verification and choose a SeatSense password. Do not reuse the password of your university email account.
+
+Keep the terminal running.
+
+When the portal is stopped, remove the SMTP secret from the terminal environment:
+
+```powershell
+Remove-Item Env:\SEATSENSE_SMTP_PASS -ErrorAction SilentlyContinue
+```
+
+An SMTP connection verification confirms connectivity and authentication with the email server. Actual message delivery should also be tested.
+
+---
+
+### 12. Open the Application
+
+| Interface | Address |
+|---|---|
+| Node-RED Editor | http://localhost:1881 |
+| Internal Live Snapshot API | http://localhost:1881/seatsense-internal/snapshot |
+| Student Login and Dashboard | http://localhost:1882 |
+| Admin Login and Dashboard — Default | http://localhost:1883 |
+| Admin Login and Dashboard — Alternative | http://localhost:1885 |
+
+The authenticated student and administrator portals are the primary application interfaces for the final demonstration.
+
+The Node-RED editor and internal APIs are intended for development, integration, and local administration.
+
+### Service Port Summary
+
+| Service | Port |
+|---|---|
+| Node-RED | 1881 |
+| Student Portal | 1882 |
+| External MQTT Broker | 1883 |
+| Local SeatSense Mosquitto Bridge | 1884 |
+| Administrator Portal | 1883 by default, or 1885 when configured |
+
+The external MQTT broker runs on a remote host. A locally installed Mosquitto service may also occupy port `1883`, requiring the administrator portal to use an alternative local port.
+
+---
+
+### 13. Start the Wokwi Devices
+
+Open the four simulation links from the Device Mapping section and start their simulations.
+
+For an initial mixed-occupancy scenario, configure the following sensor distances:
+
+| Device | First Sensor | Second Sensor |
+|---|---|---|
+| ESP32-01 | 15 cm | 50 cm |
+| ESP32-02 | 50 cm | 15 cm |
+| ESP32-03 | 15 cm | 50 cm |
+| ESP32-04 | 50 cm | 15 cm |
+
+Expected result:
+
+| Metric | Expected Value |
+|---|---|
+| Total seats | 8 |
+| Available seats | 4 |
+| Occupied seats | 4 |
+| Unknown seats | 0 |
+| Occupancy | 50% |
+
+For more stable simulation behavior:
+
+- Open the simulations in separate browser windows.
+- Keep the simulation windows visible.
+- Avoid minimizing all simulation windows.
+- Monitor the serial output and MQTT heartbeats.
+- Allow sufficient time for sensor filtering and communication recovery.
+
+Browser background throttling may delay Wokwi simulation execution and result in heartbeat timeouts.
+
+---
+
+## Smart Notification Behavior
+
+### Student Availability Notifications
+
+Students can configure:
+
+- Any available seat.
+- A specific seat.
+- Preferred zone.
+- Group size.
+- Adjacent-seat requirements.
+- Notification start and end times.
+- In-app notifications.
+- Email notifications.
+
+The configured preferences are stored in SQLite.
+
+The system evaluates current confirmed seat availability against the student's preferences and notification schedule.
+
+Unknown seats are excluded from availability matching.
+
+Email alerts use the student's verified university email address.
+
+Repeated alerts are suppressed while the same matching condition remains active. A new eligible match may trigger another notification after the matching condition has been reset.
+
+### Notification Schedules
+
+Student notification schedules use Palestine time.
+
+An overnight schedule is supported.
+
+Equal start and end times represent an all-day notification schedule.
+
+### Administrator Notifications
+
+Administrator device alerts are triggered by device ONLINE/OFFLINE state transitions.
+
+The configured administrator recipient receives the corresponding status email.
+
+Device notification delivery and student availability notification delivery are separate application functions.
+
+---
 
 ## Testing and Validation
 
-The integrated project passed 28 automated checks.
+### Automated Regression Tests
+
+The reviewed integrated version has passed 30 automated checks.
 
 | Test Suite | Result |
-|---|---:|
-| Middleware and multi-device scenarios | 7/7 |
-| Application logic | 12/12 |
-| SQLite and historical analytics | 9/9 |
-| **Total** | **28/28** |
+|---|---|
+| Middleware and Multi-Device Scenarios | 7/7 |
+| Application Logic | 12/12 |
+| Administrator Portal | 2/2 |
+| SQLite and Historical Analytics | 9/9 |
+| **Total** | **30/30** |
 
 Run the tests from the repository root:
 
 ```powershell
 node middleware/tests/test-multidevice.cjs
+
 node application/tests/test_application.cjs
+
 node application/tests/test_admin_portal.cjs
+
 python application/tests/test_analytics.py
 ```
 
-### End-to-End Verification
+Regression tests should be rerun after changes to the embedded modules, middleware, application logic, authentication services, or database queries.
 
-The integrated prototype was manually verified for:
+### Middleware and Multi-Device Tests
 
-- Four-device and eight-seat monitoring.
-- Live MQTT telemetry and dashboard updates.
-- Device failure isolation and recovery.
-- Historical database writes and database integrity.
-- Duplicate history-record prevention.
-- Historical analytics and unknown-state handling.
-- Specific-seat availability matching.
-- Demo subscription persistence and email preview generation.
+- Four devices and eight-seat monitoring.
+- Incorrect seat ownership rejection.
+- Isolated device failure.
+- Prevention of seat recovery from heartbeat alone.
+- Recovery using fresh sensor readings.
+- Independent heartbeat timeout.
+- Isolated sensor fault and recovery.
 
-The automated tests additionally cover group adjacency, schedules, overnight notification windows, and repeated-alert suppression.
+### Application Tests
 
-See [Test Results](application/tests/TEST_RESULTS.md) for details.
+- Baseline occupancy and zone recommendation.
+- Seat availability changes.
+- Adjacent-seat group matching.
+- Specific-seat matching.
+- Any-seat availability matching.
+- Disabled and unverified subscription handling.
+- Notification schedule enforcement.
+- Overnight notification windows.
+- Repeated notification suppression.
+- Full-zone detection and recommendations.
+- Unknown-state handling.
+- Isolation of the legacy demo SMTP node.
+
+### Administrator Portal Tests
+
+- Administrator authentication.
+- Protected dashboard and analytics access.
+- Rejection of invalid credentials and unauthenticated analytics requests.
+- Session invalidation after logout.
+
+These scenarios are grouped into two automated administrator portal tests.
+
+### SQLite and Analytics Tests
+
+- Database initialization.
+- Subscription insertion and updates.
+- Historical snapshot persistence.
+- Duplicate snapshot-record prevention.
+- Historical occupancy summary.
+- Per-seat usage duration estimation.
+- Occupancy trend and zone comparison.
+- Exclusion of incomplete snapshots from historical KPIs.
+- Correct handling of partial, offline, and zero-occupancy states.
+
+See the detailed test documentation:
+
+[Testing and Validation Results](application/tests/TEST_RESULTS.md)
+
+---
+
+## End-to-End Verification
+
+The integrated prototype has been manually reviewed and tested for the following scenarios:
+
+| Scenario | Expected Behavior | Reviewed Result |
+|---|---|---|
+| Four ESP32 devices running | Eight seats monitored | Passed |
+| Mixed occupancy | Four available and four occupied seats | Passed |
+| Live MQTT telemetry | Dashboard updates reflect device data | Passed |
+| Student account access | Authenticated student dashboard opens | Passed |
+| Administrator login | Protected administrator dashboard opens | Passed |
+| Historical database access | Existing history is displayed | Passed |
+| Specific-seat matching | Matching availability is displayed | Passed |
+| In-app availability notification | Notification appears when the selected seat becomes available | Passed |
+| Real student availability email | Email is delivered for an eligible matching seat | Passed |
+| Device failure notification | Administrator receives an OFFLINE email | Passed |
+| Device recovery notification | Administrator receives an ONLINE email | Passed |
+| Isolated sensor failure | The affected seat becomes UNKNOWN while another seat on the same device remains operational | Passed |
+| Timed seat maintenance notification | Separate notification after a persistent UNKNOWN state | Not verified |
+| Historical occupancy fallback | Estimated occupancy when live data is unavailable | Planned |
+
+### Isolated Sensor Failure Verification
+
+An invalid sensor reading was simulated using temporary fault injection in a Wokwi test copy.
+
+The observed behavior was:
+
+- S1 remained UNKNOWN.
+- S2 remained AVAILABLE.
+- The remaining system continued operating.
+- S1 was excluded from seat availability recommendations.
+
+Temporary fault-injection modifications must be removed after testing and must not be included in the normal firmware.
+
+A dedicated maintenance email after a persistent isolated seat failure was not observed during the reviewed test.
+
+---
 
 ## Security and Demo Limitations
 
-This project is an academic simulation prototype.
+SeatSense is an academic simulation prototype and is intended for a controlled local demonstration environment.
 
-- Email notifications use the non-deliverable address `demo.student@example.invalid`.
-- SMTP is disabled in the shared flow. Email previews appear in Node-RED Debug.
+### Authentication and Email
+
+- Student registration is restricted to the university email domain.
+- Student email verification uses time-limited OTP codes.
+- Passwords are stored as salted scrypt hashes.
+- Administrator accounts are created through a local setup command.
+- The legacy demo SMTP node in the Node-RED flow remains disabled.
+- Real SMTP delivery is handled by the student application portal.
+- SMTP credentials are supplied through environment variables.
+- The administrator fault notification recipient is configurable.
+- Passwords, App Passwords, credentials, and local database files must not be committed to GitHub.
+- Restarting an authentication portal invalidates its in-memory sessions.
+
+### Network Security
+
 - The public MQTT broker and demo topic namespace must not carry confidential information.
-- The local broker accepts anonymous connections on its loopback listener.
-- Local databases, credentials, passwords, and runtime files must not be committed.
-- Production deployment would require authenticated MQTT, encrypted transport, access control, and verified email enrollment.
-- Physical sensor performance has not been validated beyond the simulation.
-- Occupancy durations are estimates based on recorded intervals.
+- The external MQTT connection is configured for the academic demonstration and does not provide production-grade confidentiality or authentication.
+- The local Mosquitto listener accepts anonymous connections on loopback.
+- The application portals are intended for localhost use.
+- The Node-RED editor, internal APIs, and local portals must not be exposed directly to the public internet.
+- A production deployment would require authenticated MQTT, TLS, HTTPS, stronger access controls, protected service-to-service communication, and secure secret management.
 
-## Team Members & Contributions
+### Simulation and Analytics Limitations
+
+- Physical sensor performance has not been validated beyond the simulation.
+- Browser background throttling can delay heartbeat messages.
+- Public MQTT connectivity is dependent on external network availability.
+- Historical records include academic demonstration and test readings.
+- Occupancy durations are estimates based on recorded intervals.
+- Historical occupancy averages are snapshot-based.
+- Unknown states do not represent confirmed free seats.
+- Device-state notification functionality does not guarantee persistent seat-level maintenance alerts.
+- The historical fallback feature is currently planned rather than implemented.
+
+---
+
+## Team Members and Contributions
 
 | Team Member | Role | Contributions |
 |---|---|---|
-| **Hala Shream** | Embedded Systems and IoT Devices | Wokwi device simulations, ESP32 sensor integration, ultrasonic distance measurement, occupancy detection, calibration, and LED control. |
-| **Rajaa Ayyash** | Communication, Middleware and System Integration | MQTT architecture, broker bridge, reusable ESP32 communication module, message validation, heartbeat monitoring, state management, failure recovery, and integration testing. |
-| **Dana Morgan** | Smart Applications and Analytics | Student and administrator dashboards, seat recommendations, personalized notifications, subscription management, historical data processing, and occupancy analytics. |
+| Hala Shream | Embedded Systems and IoT Devices | Wokwi device simulations, ESP32 sensor integration, ultrasonic distance measurement, occupancy detection, calibration, hysteresis, and LED control |
+| Rajaa Ayyash | Communication, Middleware and System Integration | MQTT architecture, broker bridge, reusable ESP32 communication module, message validation, heartbeat monitoring, state management, failure recovery, integration testing, and integration review |
+| Dana Morgan | Smart Applications and Analytics | Student and administrator dashboards, seat recommendations, personalized notifications, subscription management, historical data processing, occupancy analytics, student authentication, OTP verification, administrator authentication, real SMTP integration, and device-state email notifications |
 
 ### Shared Team Contributions
 
-System architecture, MQTT data contracts, database integration, debugging, end-to-end validation, and project documentation.
+- Five-layer IoT architecture design.
+- MQTT data contracts.
+- Database integration.
+- Application integration.
+- System debugging.
+- End-to-end verification.
+- Regression testing.
+- Project documentation.
+- Final presentation and demonstration preparation.
+
+---
 
 ## Development Workflow
 
+The project uses Git branches and pull requests to organize individual contributions and integrated development.
+
 | Branch | Purpose |
 |---|---|
-| main | Stable releases |
-| develop | Reviewed team integration |
-| feature/embedded | Embedded system implementation |
-| feature/middleware | Communication and middleware |
-| feature/application | Application functionality |
-| integration/seatsense | Integrated prototype and system validation |
+| `main` | Stable project releases |
+| `develop` | Reviewed team development |
+| `feature/embedded` | Embedded system implementation |
+| `feature/middleware` | Communication and middleware |
+| `feature/application` | Application functionality |
+| `integration/seatsense` | Integrated prototype and system validation |
 
-Changes are reviewed through pull requests before merging into the shared development branch.
+Feature updates are developed on separate branches and reviewed through pull requests before integration.
+
+The authentication and notification system was developed and submitted through the `dana/final-tested-version` branch.
+
+Integration fixes include configurable administrator notification recipients, corrected email formatting, and updated application setup instructions.
+
+All developers should preserve the agreed MQTT and application integration contracts.
+
+Changes to shared modules must be coordinated with the other team members.
+
+---
+
+## Planned Enhancements
+
+Potential future enhancements include:
+
+- Historical occupancy estimation during loss of live seat information.
+- Time-based zone availability prediction.
+- Historical fallback with clear live-versus-estimated data indicators.
+- Persistent UNKNOWN seat maintenance notifications with configurable delays.
+- Aggregated device, zone, and system-wide failure alerts.
+- Improved alert deduplication during widespread communication failures.
+- More comprehensive automated authentication and SMTP integration tests.
+- Production-grade security and encrypted communication.
+- Physical hardware validation.
+
+These enhancements are not presented as completed capabilities of the current integrated prototype.
+
+---
 
 ## Project Status
 
-Integrated academic prototype implemented and tested.
+Integrated academic IoT prototype with implemented and tested embedded sensing, MQTT communication, middleware processing, authentication, seat availability notifications, device status notifications, and historical analytics.
 
-The repository includes the source code, sanitized integrated flows, simulation references, database schema, setup instructions, and regression tests.
+The repository includes:
+
+- Embedded firmware.
+- Wokwi simulation references.
+- Reusable MQTT communication modules.
+- Middleware flows.
+- Application source code.
+- Sanitized integrated Node-RED flows.
+- Authentication portals.
+- Database schema.
+- Setup instructions.
+- Regression tests.
+- Integration contracts.
+- Project documentation.
+
+SeatSense demonstrates an end-to-end distributed IoT architecture with live monitoring, fault isolation, smart automation, authenticated application access, and historical decision support.

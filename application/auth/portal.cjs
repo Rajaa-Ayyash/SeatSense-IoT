@@ -234,10 +234,13 @@ if(require.main===module){
   const sendAlert=async(email,groups)=>{
     const options=groups.map(g=>g.join(', ')).join(' | ');
     const result=await transport.sendMail({from:{name:'SeatSense',address:user},to:email,subject:'SeatSense - Your matching seats are available!',
-      text:'Seats matching your SeatSense preferences are now available: '+options+'.\\n\\nAvailability can change; this is not a reservation. You can turn email alerts off from your SeatSense account.'});
+      text:'Seats matching your SeatSense preferences are now available: '+options+'.\n\nAvailability can change; this is not a reservation. You can turn email alerts off from your SeatSense account.'});
     if(!result.accepted?.length)throw Error('Recipient not accepted');
   };
-  const ADMIN_EMAIL='dana.morgan196@gmail.com';
+    const ADMIN_EMAIL = (
+    process.env.SEATSENSE_ADMIN_ALERT_EMAIL || user
+   ).trim().toLowerCase();
+
   const sendDeviceAlert=async(change)=>{
     const online=change.newStatus==='ONLINE';
     const result=await transport.sendMail({
@@ -252,7 +255,7 @@ if(require.main===module){
         'Detected at: '+new Date(change.changedAt||Date.now()).toLocaleString('en-GB',{timeZone:'Asia/Hebron'}),
         '',
         online?'The device has reconnected and is reporting online.':'The device has stopped sending valid heartbeats and is marked offline.'
-      ].join('\\n')
+      ].join('\n')
     });
     if(!result.accepted?.some(address=>String(address).toLowerCase()===ADMIN_EMAIL))throw Error('Admin recipient not accepted');
   };
