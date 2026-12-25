@@ -1,4 +1,4 @@
-﻿# SeatSense Testing and Validation
+# SeatSense Testing and Validation
 
 ## Automated Regression Tests
 
@@ -7,12 +7,13 @@ Run from the repository root:
 ```powershell
 node middleware/tests/test-multidevice.cjs
 node application/tests/test_application.cjs
+node application/tests/test_admin_portal.cjs
 python application/tests/test_analytics.py
 ```
 
 ## Results
 
-**28 of 28 automated checks passed.**
+**30 of 30 automated checks passed.**
 
 ### Middleware — 7/7
 
@@ -38,6 +39,11 @@ python application/tests/test_analytics.py
 - [x] Full-zone detection and recommendation.
 - [x] Unknown state handling.
 - [x] Demo SMTP isolation.
+
+### Admin Portal — 2/2
+
+- [x] Unauthenticated analytics requests and invalid passwords are rejected.
+- [x] Valid admin login opens the dashboard; logout invalidates the session.
 
 ### SQLite and Analytics — 9/9
 

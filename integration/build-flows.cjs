@@ -1,4 +1,4 @@
-const fs = require("node:fs");
+﻿const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
@@ -121,6 +121,65 @@ assert.equal(result.payload.total, 8);
 assert.equal(result.payload.available, 6);
 assert.equal(result.payload.unknown, 2);
 
+const alertFunctionId = "bafe98c014d23003";
+const alertHttpId = "bafe98c014d23004";
+
+manager.wires[0].push(alertFunctionId);
+
+flows.push({
+    id: alertFunctionId,
+    type: "function",
+    z: manager.z,
+    name: "Prepare Admin Device Alerts",
+    func: `
+const changes = Array.isArray(msg.deviceChanges)
+    ? msg.deviceChanges.filter(c =>
+        c &&
+        /^ESP32-0[1-4]$/.test(c.deviceId || "") &&
+        ["ONLINE", "OFFLINE"].includes(c.newStatus) &&
+        ["ONLINE", "OFFLINE", "UNKNOWN"].includes(c.previousStatus) &&
+        c.previousStatus !== c.newStatus
+    )
+    : [];
+
+if (!changes.length) return null;
+
+msg.headers = {"content-type": "application/json"};
+msg.payload = {deviceChanges: changes};
+return msg;
+`,
+    outputs: 1,
+    timeout: 0,
+    noerr: 0,
+    initialize: "",
+    finalize: "",
+    libs: [],
+    x: manager.x + 450,
+    y: manager.y + 220,
+    wires: [[alertHttpId]]
+});
+
+flows.push({
+    id: alertHttpId,
+    type: "http request",
+    z: manager.z,
+    name: "Send Device Events to Admin Portal",
+    method: "POST",
+    ret: "obj",
+    paytoqs: "ignore",
+    url: "http://127.0.0.1:1882/internal/device-events",
+    tls: "",
+    persist: false,
+    proxy: "",
+    insecureHTTPParser: false,
+    authType: "",
+    senderr: false,
+    x: manager.x + 700,
+    y: manager.y + 220,
+    wires: [[]]
+});
+
+console.log("SUCCESS: Admin device alert bridge added.");
 fs.writeFileSync(
     path.join(root, "integration/complete-flows.json"),
     JSON.stringify(flows, null, 4) + "\n",

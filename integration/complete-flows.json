@@ -299,7 +299,8 @@
         "wires": [
             [
                 "0add475d6a9649cc",
-                "bafe98c014d23001"
+                "bafe98c014d23001",
+                "bafe98c014d23003"
             ]
         ]
     },
@@ -408,7 +409,7 @@
     {
         "id": "d2623968078297f9",
         "type": "ui-page",
-        "name": "Page 1",
+        "name": "Student Dashboard",
         "ui": "ed2d53c1bacfacda",
         "path": "/page1",
         "icon": "home",
@@ -465,60 +466,6 @@
         "db": "./data/seatsense.db",
         "mode": "RWC",
         "ext": false
-    },
-    {
-        "id": "d2411ba789849b87",
-        "type": "ui-page",
-        "name": "Admin Dashboard",
-        "ui": "ed2d53c1bacfacda",
-        "path": "/admin",
-        "icon": "home",
-        "layout": "grid",
-        "theme": "6f3ab08e78b1975b",
-        "breakpoints": [
-            {
-                "name": "Default",
-                "px": "0",
-                "cols": "3"
-            },
-            {
-                "name": "Tablet",
-                "px": "576",
-                "cols": "6"
-            },
-            {
-                "name": "Small Desktop",
-                "px": "768",
-                "cols": "9"
-            },
-            {
-                "name": "Desktop",
-                "px": "1024",
-                "cols": "12"
-            }
-        ],
-        "tabs": [],
-        "untabbedGroups": "tabs",
-        "order": 1,
-        "className": "",
-        "visible": "true",
-        "disabled": "false"
-    },
-    {
-        "id": "dd444a973ba0d394",
-        "type": "ui-group",
-        "name": "Management Analytics",
-        "page": "d2411ba789849b87",
-        "width": "12",
-        "height": 1,
-        "order": 1,
-        "showTitle": true,
-        "className": "",
-        "visible": "true",
-        "disabled": "false",
-        "groupType": "default",
-        "keepLoaded": false,
-        "tab": ""
     },
     {
         "id": "125699abf1186bae",
@@ -700,7 +647,8 @@
                 "49b2238a3ad83d34",
                 "12867733ed57b3c0",
                 "33a3b43cc54e2a50",
-                "8ba659c52b8cda59"
+                "8ba659c52b8cda59",
+                "73bb001a62ad1c01"
             ]
         ]
     },
@@ -757,7 +705,7 @@
         "width": 0,
         "height": 0,
         "head": "",
-        "format": "\n<template>\n  <div class=\"ss-student\">\n\n    <h1>SeatSense</h1>\n    <p>Smart Campus Seat Finder</p>\n\n    <div v-if=\"msg && msg.payload && msg.payload.seats\">\n\n      <!-- Statistics -->\n\n      <div class=\"ss-stats\">\n\n        <div class=\"ss-stat\">\n          <span>Total Seats</span>\n          <h2>{{ msg.payload.total }}</h2>\n        </div>\n\n        <div class=\"ss-stat\">\n          <span>Available</span>\n          <h2 style=\"color:#16a34a\">\n            {{ msg.payload.available }}\n          </h2>\n        </div>\n\n        <div class=\"ss-stat\">\n          <span>Occupied</span>\n          <h2 style=\"color:#dc2626\">\n            {{ msg.payload.occupied }}\n          </h2>\n        </div>\n\n        <div class=\"ss-stat\">\n          <span>Occupancy</span>\n          <h2>{{ msg.payload.unknown === msg.payload.total ? 'N/A' : (msg.payload.unknown > 0 ? 'Min ' : '') + msg.payload.occupancy + '%' }}</h2>\n        </div>\n\n      </div>\n\n      <p v-if=\"msg.payload.unknown > 0\" class=\"ss-warning\">\n        {{ msg.payload.unknown }} seat(s) have unknown status.\n      </p>\n\n      <!-- Recommendation -->\n\n      <div class=\"ss-recommend\">\n        Recommended: {{ msg.payload.recommendation }}\n      </div>\n\n      <!-- Live Seat Map -->\n\n      <h2>Live Seat Map</h2>\n\n      <select v-model=\"zoneFilter\" class=\"ss-filter\">\n        <option value=\"All\">All Zones</option>\n        <option value=\"A\">Zone A</option>\n        <option value=\"B\">Zone B</option>\n      </select>\n\n      <div class=\"ss-map\">\n\n        <button\n          v-for=\"seat in filteredSeats\"\n          :key=\"seat.seatId\"\n          :class=\"['ss-seat', seat.status.toLowerCase(),\n                   { 'ss-selected': selectedId === seat.seatId }]\"\n          @click=\"selectedId = seat.seatId\">\n\n          <div style=\"font-size:30px\">🪑</div>\n          <strong>{{ seat.seatId }}</strong>\n\n          <small>\n            Zone {{ Number(seat.seatId.slice(1)) <= 4 ? 'A' : 'B' }}\n          </small>\n\n          <small>{{ seat.status }}</small>\n\n        </button>\n\n      </div>\n\n      <div class=\"ss-legend\">\n        <span>🟢 Available</span>\n        <span>🔴 Occupied</span>\n        <span>⚪ Unknown</span>\n      </div>\n\n      <div v-if=\"selectedSeat\" class=\"ss-detail\">\n        Selected seat: {{ selectedSeat.seatId }}\n        — {{ selectedSeat.status }}\n      </div>\n\n      <!-- Personal Seat Request -->\n\n      <section class=\"ss-request\">\n\n        <h2>Find My Seat</h2>\n\n        <p>\n          Customize your seat preferences and receive\n          personalized availability alerts.\n        </p>\n\n        <label>What are you looking for?</label>\n\n        <select\n          v-model=\"requestMode\"\n          @change=\"clearAlert\"\n          class=\"ss-filter\">\n\n          <option value=\"any\">\n            Any available seat\n          </option>\n\n          <option value=\"specific\">\n            A specific seat\n          </option>\n\n          <option value=\"group\">\n            Seats for me and my friends\n          </option>\n\n        </select>\n\n        <!-- Specific Seat -->\n\n        <div v-if=\"requestMode === 'specific'\">\n\n          <label>Preferred Seat</label>\n\n          <select\n            v-model=\"preferredSeat\"\n            @change=\"clearAlert\"\n            class=\"ss-filter\">\n\n            <option\n              v-for=\"n in 8\"\n              :key=\"n\"\n              :value=\"'S'+n\">\n\n              Seat {{ 'S'+n }}\n\n            </option>\n\n          </select>\n\n        </div>\n\n        <!-- Preferred Zone -->\n\n        <div v-else>\n\n          <label>Preferred Zone</label>\n\n          <select\n            v-model=\"preferredZone\"\n            @change=\"clearAlert\"\n            class=\"ss-filter\">\n\n            <option value=\"All\">Any Zone</option>\n            <option value=\"A\">Zone A</option>\n            <option value=\"B\">Zone B</option>\n\n          </select>\n\n        </div>\n\n        <!-- Group Seats -->\n\n        <div v-if=\"requestMode === 'group'\">\n\n          <label>Number of Seats</label>\n\n          <select\n            v-model.number=\"groupSize\"\n            @change=\"clearAlert\"\n            class=\"ss-filter\">\n\n            <option :value=\"2\">2 Seats</option>\n            <option :value=\"3\">3 Seats</option>\n            <option :value=\"4\">4 Seats</option>\n\n          </select>\n\n          <label class=\"ss-checkbox\">\n\n            <input\n              type=\"checkbox\"\n              v-model=\"adjacent\"\n              @change=\"clearAlert\">\n\n            Seats must be next to each other\n\n          </label>\n\n        </div>\n\n        <!-- Notification Schedule -->\n\n        <h3>Notification Schedule</h3>\n\n        <div class=\"ss-time-grid\">\n\n          <div>\n\n            <label>From</label>\n\n            <input\n              type=\"time\"\n              v-model=\"startTime\"\n              @change=\"clearAlert\"\n              class=\"ss-filter\">\n\n          </div>\n\n          <div>\n\n            <label>Until</label>\n\n            <input\n              type=\"time\"\n              v-model=\"endTime\"\n              @change=\"clearAlert\"\n              class=\"ss-filter\">\n\n          </div>\n\n        </div>\n\n        <label class=\"ss-checkbox\">\n\n          <input\n            type=\"checkbox\"\n            v-model=\"notificationsEnabled\"\n            @change=\"clearAlert\">\n\n          Enable Personal Alerts\n\n        </label>\n\n        <!-- Current Matches -->\n\n        <div\n          v-if=\"currentMatches.length\"\n          class=\"ss-notice\">\n\n          <strong>Available Now</strong>\n\n          <p>{{ formatMatches(currentMatches) }}</p>\n\n        </div>\n\n        <div v-else class=\"ss-warning\">\n          No seats currently match your request.\n        </div>\n\n        <!-- Personal Notifications -->\n<div class=\"ss-detail\">\n\n  <h3>Email Subscription (Demo)</h3>\n  <p>Demo only: use demo.student@example.invalid. Email previews appear in Node-RED Debug; no email is sent.</p>\n\n  <label>Email Address</label>\n\n  <input\n    type=\"email\"\n    v-model=\"subscriptionEmail\"\n    placeholder=\"demo.student@example.invalid\"\n    class=\"ss-filter\">\n\n  <label class=\"ss-checkbox\">\n\n    <input\n      type=\"checkbox\"\n      v-model=\"emailAlertsEnabled\">\n\n    Receive seat availability alerts by email\n\n  </label>\n\n  <button\n    class=\"ss-save-button\"\n    @click=\"saveSubscription\">\n\n    Save My Subscription\n\n  </button>\n\n  <p v-if=\"subscriptionStatus\">\n    {{ subscriptionStatus }}\n  </p>\n\n</div>\n        <h3>Notifications</h3>\n\n        <div\n          v-if=\"notificationsEnabled && alertMessage\"\n          class=\"ss-notice\">\n\n          🔔 {{ alertMessage }}\n\n          <p><small>{{ alertTime }}</small></p>\n\n        </div>\n\n        <div\n          v-if=\"notificationsEnabled && zoneAlertMessage\"\n          class=\"ss-alert\">\n\n          ⚠️ {{ zoneAlertMessage }}\n\n          <p><small>{{ zoneAlertTime }}</small></p>\n\n        </div>\n\n        <p v-if=\"!notificationsEnabled\">\n          Personal alerts are disabled.\n        </p>\n\n        <p v-else-if=\"!alertMessage && !zoneAlertMessage\">\n          Waiting for matching seats during your selected hours.\n        </p>\n\n      </section>\n\n    </div>\n\n    <p v-else>Waiting for seat data...</p>\n\n  </div>\n</template>\n\n<script>\nexport default {\n\n  data() {\n    return {\n\n      zoneFilter: \"All\",\n      selectedId: null,\n\n      requestMode: \"any\",\n      preferredSeat: \"S1\",\n      preferredZone: \"All\",\n      groupSize: 2,\n      adjacent: true,\n\n      startTime: \"08:00\",\n      endTime: \"18:00\",\n\n      notificationsEnabled: false,\n      subscriptionEmail: \"\",\nemailAlertsEnabled: false,\nsubscriptionStatus: \"\",\n\n      alertMessage: \"\",\n      alertTime: \"\",\n\n      zoneAlertMessage: \"\",\n      zoneAlertTime: \"\"\n\n    };\n  },\n\n  computed: {\n\n    filteredSeats() {\n\n      let seats = this.msg?.payload?.seats || [];\n\n      if (this.zoneFilter === \"A\") {\n\n        return seats.filter(\n          s => Number(s.seatId.slice(1)) <= 4\n        );\n\n      }\n\n      if (this.zoneFilter === \"B\") {\n\n        return seats.filter(\n          s => Number(s.seatId.slice(1)) > 4\n        );\n\n      }\n\n      return seats;\n\n    },\n\n    selectedSeat() {\n\n      let seats = this.msg?.payload?.seats || [];\n\n      return seats.find(\n        s => s.seatId === this.selectedId\n      );\n\n    },\n\n    currentMatches() {\n\n      return this.findMatches(\n        this.msg?.payload?.seats || []\n      );\n\n    }\n\n  },\n\n  watch: {\n\n    msg(newMsg) {\n\n      if (!this.notificationsEnabled) return;\n\n      let payload = newMsg?.payload;\n\n      if (!payload?.seats) return;\n\n      let eventTime = payload.notificationAt;\n\n      if (\n        !eventTime ||\n        !this.isWithinSchedule(eventTime)\n      ) {\n        return;\n      }\n\n      // Filter zone capacity alerts\n\n      let targetZone = this.preferredZone;\n\n      if (this.requestMode === \"specific\") {\n\n        targetZone =\n          Number(this.preferredSeat.slice(1)) <= 4\n          ? \"A\" : \"B\";\n\n      }\n\n      let zoneAlerts = (payload.zoneAlerts || [])\n        .filter(alert =>\n          targetZone === \"All\" ||\n          alert.startsWith(\"Zone \" + targetZone)\n        );\n\n      if (zoneAlerts.length > 0) {\n\n        this.zoneAlertMessage =\n          zoneAlerts.join(\" | \");\n\n        this.zoneAlertTime =\n          new Date(eventTime).toLocaleTimeString();\n\n      }\n\n      // Compare current and previous seat states\n\n      let previous =\n        payload.previousSeatStates || {};\n\n      if (Object.keys(previous).length === 0) {\n        return;\n      }\n\n      let previousSeats = payload.seats.map(s => ({\n\n        seatId: s.seatId,\n        status: previous[s.seatId] || \"UNKNOWN\"\n\n      }));\n\n      let oldMatches =\n        this.findMatches(previousSeats);\n\n      let newMatches =\n        this.findMatches(payload.seats);\n\n      let oldKeys = oldMatches.map(\n        group => group.join(\",\")\n      );\n\n      let fresh = newMatches.filter(\n        group => !oldKeys.includes(group.join(\",\"))\n      );\n\n      if (fresh.length > 0) {\n\n        this.alertMessage =\n          \"Seats matching your request are now available: \"\n          + this.formatMatches(fresh);\n\n        this.alertTime =\n          new Date(eventTime).toLocaleTimeString();\n\n      }\n\n    }\n\n  },\n\n  methods: {\n    saveSubscription() {\n\n    let email = this.subscriptionEmail\n        .trim().toLowerCase();\n\n    if (\n        email !== \"demo.student@example.invalid\"\n    ) {\n        this.subscriptionStatus =\n            \"Use demo.student@example.invalid for this demo.\";\n        return;\n    }\n\n    if (!this.startTime || !this.endTime) {\n\n        this.subscriptionStatus =\n            \"Please select your notification hours.\";\n\n        return;\n    }\n\n    this.send({\n\n        topic: \"subscription/save\",\n\n        payload: {\n\n            email: email,\n\n            request_mode: this.requestMode,\n\n            preferred_seat: this.preferredSeat,\n\n            preferred_zone: this.preferredZone,\n\n            group_size: this.groupSize,\n\n            adjacent: this.adjacent ? 1 : 0,\n\n            start_time: this.startTime,\n\n            end_time: this.endTime,\n\n            timezone: Intl.DateTimeFormat()\n                .resolvedOptions().timeZone,\n\n            enabled: this.emailAlertsEnabled ? 1 : 0\n\n        }\n\n    });\n\n    this.subscriptionStatus =\n        \"Subscription request submitted.\";\n\n},\n\n    clearAlert() {\n\n      this.alertMessage = \"\";\n      this.alertTime = \"\";\n\n      this.zoneAlertMessage = \"\";\n      this.zoneAlertTime = \"\";\n\n    },\n\n    isWithinSchedule(timestamp) {\n\n      if (!this.startTime || !this.endTime) {\n        return false;\n      }\n\n      let minutes = time => {\n\n        let [h,m] = time.split(\":\").map(Number);\n\n        return h * 60 + m;\n\n      };\n\n      let now = new Date(timestamp);\n\n      let current =\n        now.getHours() * 60 + now.getMinutes();\n\n      let start = minutes(this.startTime);\n\n      let end = minutes(this.endTime);\n\n      if (start === end) return true;\n\n      if (start < end) {\n\n        return current >= start && current < end;\n\n      }\n\n      return current >= start || current < end;\n\n    },\n\n    findMatches(seats) {\n\n      let available = new Set(\n\n        seats\n          .filter(s => s.status === \"AVAILABLE\")\n          .map(s => s.seatId)\n\n      );\n\n      let zones = {\n\n        A: [\"S1\",\"S2\",\"S3\",\"S4\"],\n\n        B: [\"S5\",\"S6\",\"S7\",\"S8\"]\n\n      };\n\n      let results = [];\n\n      // Specific seat\n\n      if (this.requestMode === \"specific\") {\n\n        return available.has(this.preferredSeat)\n\n          ? [[this.preferredSeat]]\n\n          : [];\n\n      }\n\n      let selectedZones =\n\n        this.preferredZone === \"All\"\n\n        ? [\"A\",\"B\"]\n\n        : [this.preferredZone];\n\n      for (let zone of selectedZones) {\n\n        let ids = zones[zone];\n\n        // Any available seat\n\n        if (this.requestMode === \"any\") {\n\n          for (let id of ids) {\n\n            if (available.has(id)) {\n\n              results.push([id]);\n\n            }\n\n          }\n\n        }\n\n        // Adjacent group seats\n\n        else if (this.adjacent) {\n\n          for (\n            let i = 0;\n            i <= ids.length - this.groupSize;\n            i++\n          ) {\n\n            let group = ids.slice(\n              i,\n              i + this.groupSize\n            );\n\n            if (group.every(\n              id => available.has(id)\n            )) {\n\n              results.push(group);\n\n            }\n\n          }\n\n        }\n\n        // Non-adjacent seats within the same zone\n\n        else {\n\n          let free = ids.filter(\n            id => available.has(id)\n          );\n\n          let choose = (start, group) => {\n\n            if (group.length === this.groupSize) {\n\n              results.push([...group]);\n\n              return;\n\n            }\n\n            for (let i=start; i<free.length; i++) {\n\n              choose(i+1,[...group,free[i]]);\n\n            }\n\n          };\n\n          choose(0, []);\n\n        }\n\n      }\n\n      return results;\n\n    },\n\n    formatMatches(matches) {\n\n      return matches\n        .map(group => group.join(\", \"))\n        .join(\" | \");\n\n    }\n\n  }\n\n};\n</script>\n\n<style>\n\n.ss-student {\n  padding:22px;\n  background:#f5f8fc;\n  color:#17243a;\n  border-radius:16px;\n  font-family:Arial,sans-serif;\n  max-width:1200px;\n  margin:0 auto;\n}\n\n.ss-student h1 {\n  color:#173d62;\n  font-size:32px;\n}\n\n.ss-student h2 {\n  margin:16px 0;\n}\n\n.ss-stats {\n  display:grid;\n  grid-template-columns:repeat(2,minmax(0,1fr));\n  gap:12px;\n  margin:20px 0;\n}\n\n.ss-stat {\n  background:white;\n  border:1px solid #dbe4ec;\n  padding:16px;\n  border-radius:12px;\n}\n\n.ss-stat h2 {\n  margin:8px 0;\n  font-size:28px;\n}\n\n.ss-recommend {\n  background:#d9f5e6;\n  color:#166534;\n  padding:15px;\n  border-radius:10px;\n  margin-bottom:24px;\n  font-weight:bold;\n}\n\n.ss-map {\n  display:grid;\n  grid-template-columns:repeat(2,minmax(0,1fr));\n  gap:12px;\n  margin:16px 0;\n}\n\n.ss-seat {\n  padding:15px;\n  border-radius:12px;\n  cursor:pointer;\n  display:flex;\n  flex-direction:column;\n  align-items:center;\n  gap:5px;\n}\n\n.ss-seat.available {\n  background:#dcfce7;\n  color:#166534;\n  border:2px solid #22c55e;\n}\n\n.ss-seat.occupied {\n  background:#fee2e2;\n  color:#991b1b;\n  border:2px solid #ef4444;\n}\n\n.ss-seat.unknown {\n  background:#e5e7eb;\n  color:#475569;\n  border:2px solid #94a3b8;\n}\n\n.ss-seat.ss-selected {\n  outline:3px solid #2563eb;\n  outline-offset:2px;\n}\n\n.ss-legend {\n  display:flex;\n  flex-wrap:wrap;\n  gap:15px;\n  font-size:14px;\n  margin:12px 0;\n}\n\n.ss-filter {\n  background:white;\n  color:#17243a;\n  padding:12px;\n  border:1px solid #cbd5e1;\n  border-radius:8px;\n  margin:8px 0 14px;\n  width:100%;\n  box-sizing:border-box;\n}\n\n.ss-notice,\n.ss-alert,\n.ss-detail,\n.ss-warning {\n  padding:12px;\n  margin:10px 0;\n  border-radius:8px;\n}\n\n.ss-notice {\n  background:#dcfce7;\n  color:#166534;\n}\n\n.ss-alert {\n  background:#fee2e2;\n  color:#991b1b;\n}\n\n.ss-detail {\n  background:#e0edff;\n}\n\n.ss-warning {\n  background:#fef3c7;\n  color:#92400e;\n}\n\n.ss-request {\n  margin-top:25px;\n  background:white;\n  border:1px solid #dbe4ec;\n  padding:22px;\n  border-radius:14px;\n}\n\n.ss-request h2 {\n  color:#173d62;\n}\n\n.ss-request label {\n  display:block;\n  font-weight:600;\n  margin-top:14px;\n}\n\n.ss-request h3 {\n  margin:22px 0 8px;\n}\n\n.ss-checkbox {\n  display:flex !important;\n  gap:10px;\n  align-items:center;\n  margin:16px 0;\n  cursor:pointer;\n}\n\n.ss-checkbox input {\n  width:18px;\n  height:18px;\n  accent-color:#173d62;\n}\n\n.ss-time-grid {\n  display:grid;\n  grid-template-columns:repeat(2,minmax(0,1fr));\n  gap:12px;\n}\n\n@media (min-width:768px) {\n\n  .ss-stats {\n    grid-template-columns:repeat(4,minmax(0,1fr));\n  }\n\n  .ss-map {\n    grid-template-columns:repeat(4,minmax(0,1fr));\n  }\n\n}\n.ss-save-button {\n  background:#173d62;\n  color:white;\n  padding:14px 20px;\n  border-radius:10px;\n  border:none;\n  width:100%;\n  font-weight:bold;\n  font-size:15px;\n  cursor:pointer;\n  margin:15px 0;\n}\n\n.ss-save-button:hover {\n  background:#245783;\n}\n</style>\n",
+        "format": "<template>\n  <main class=\"ss2\">\n    <header class=\"ss2-hero\">\n      <div>\n        <div class=\"ss2-brand\"><span class=\"ss2-symbol\">S</span> SeatSense</div>\n        <h1>Find your study space.</h1>\n        <p>Check live availability across campus and find a seat that works for you.</p>\n      </div>\n      <div class=\"ss2-live\" v-if=\"msg?.payload?.seats\">\n        <span :class=\"['ss2-dot', msg.payload.unknown === msg.payload.total ? 'ss2-muted-dot' : '']\"></span>\n        {{ msg.payload.unknown === msg.payload.total ? 'Awaiting sensors' : msg.payload.unknown > 0 ? 'Partial coverage' : 'All seats reporting' }}\n      </div>\n    </header>\n    <div v-if=\"msg?.payload?.seats\">\n      <section class=\"ss2-metrics\" aria-label=\"Seat statistics\">\n        <div class=\"ss2-metric\"><span>Total seats</span><strong>{{ msg.payload.total }}</strong><small>Across 2 zones</small></div>\n        <div class=\"ss2-metric ss2-free\"><span>Available</span><strong>{{ msg.payload.available }}</strong><small>Confirmed free seats</small></div>\n        <div class=\"ss2-metric ss2-busy\"><span>Occupied</span><strong>{{ msg.payload.occupied }}</strong><small>Confirmed in use</small></div>\n        <div class=\"ss2-metric\"><span>Occupancy</span><strong>{{ msg.payload.unknown === msg.payload.total ? 'N/A' : (msg.payload.unknown > 0 ? '≥ ' : '') + msg.payload.occupancy + '%' }}</strong><small>{{ msg.payload.unknown ? msg.payload.unknown + ' unknown' : 'All seats reporting' }}</small></div>\n      </section>\n      <div v-if=\"msg.payload.unknown\" class=\"ss2-warning\" role=\"status\">{{ msg.payload.unknown }} seat(s) have no confirmed reading. Unknown seats are excluded from recommendations.</div>\n      <div class=\"ss2-layout\">\n        <section class=\"ss2-panel\">\n          <div class=\"ss2-sectionhead\"><div><h2>Live seat map</h2><p>Select a seat to see its status.</p></div></div>\n          <div class=\"ss2-tabs\" aria-label=\"Filter by zone\">\n            <button v-for=\"z in ['All','A','B']\" :key=\"z\" type=\"button\" :aria-pressed=\"zoneFilter === z\" :class=\"{active:zoneFilter === z}\" @click=\"zoneFilter = z\">{{ z === 'All' ? 'All zones' : 'Zone ' + z }}</button>\n          </div>\n          <section v-for=\"z in ['A','B'].filter(z => zoneFilter === 'All' || zoneFilter === z)\" :key=\"z\" class=\"ss2-zone\">\n            <div class=\"ss2-zonehead\"><h3>Zone {{ z }}</h3><span>{{ filteredSeats.filter(s => (Number(s.seatId.slice(1)) <= 4 ? 'A' : 'B') === z && s.status === 'AVAILABLE').length }} available</span></div>\n            <div class=\"ss2-desk\">\n              <button v-for=\"seat in filteredSeats.filter(s => (Number(s.seatId.slice(1)) <= 4 ? 'A' : 'B') === z)\" :key=\"seat.seatId\" type=\"button\" :class=\"['ss2-seat',seat.status.toLowerCase(),{selected:selectedId === seat.seatId}]\" :aria-pressed=\"selectedId === seat.seatId\" @click=\"selectedId=seat.seatId\">\n                <span class=\"ss2-chair\" aria-hidden=\"true\">▣</span>\n                <strong>{{ seat.seatId }}</strong><small>{{ seat.status === 'AVAILABLE' ? 'Available' : seat.status === 'OCCUPIED' ? 'Occupied' : 'Unknown' }}</small>\n              </button>\n            </div>\n          </section>\n          <div class=\"ss2-legend\"><span><i class=\"ss2-key available\"></i>Available</span><span><i class=\"ss2-key occupied\"></i>Occupied</span><span><i class=\"ss2-key unknown\"></i>Unknown</span></div>\n          <div v-if=\"selectedSeat\" class=\"ss2-selection\">\n            <div><strong>Seat {{ selectedSeat.seatId }}</strong><small>{{ selectedSeat.status }}</small></div>\n            <button type=\"button\" @click=\"requestMode='specific';preferredSeat=selectedSeat.seatId;clearAlert()\">Watch this seat</button>\n          </div>\n          <div class=\"ss2-recommend\"><span>Recommended zone</span><strong>{{ msg.payload.recommendation }}</strong></div>\n        </section>\n        <section class=\"ss2-panel ss2-request\">\n          <div class=\"ss2-sectionhead\"><div><h2>Find my seat</h2><p>Choose your preferences for personalized alerts.</p></div></div>\n          <label for=\"ss2-mode\">I'm looking for</label>\n          <select id=\"ss2-mode\" v-model=\"requestMode\" @change=\"clearAlert\"><option value=\"any\">Any available seat</option><option value=\"specific\">A specific seat</option><option value=\"group\">Seats for my group</option></select>\n          <div v-if=\"requestMode === 'specific'\">\n            <label for=\"ss2-seat\">Preferred seat</label><select id=\"ss2-seat\" v-model=\"preferredSeat\" @change=\"clearAlert\"><option v-for=\"n in 8\" :key=\"n\" :value=\"'S'+n\">Seat S{{ n }}</option></select>\n          </div>\n          <div v-else>\n            <label for=\"ss2-zone\">Preferred zone</label><select id=\"ss2-zone\" v-model=\"preferredZone\" @change=\"clearAlert\"><option value=\"All\">Any zone</option><option value=\"A\">Zone A</option><option value=\"B\">Zone B</option></select>\n          </div>\n          <div v-if=\"requestMode === 'group'\">\n            <label for=\"ss2-size\">Group size</label><select id=\"ss2-size\" v-model.number=\"groupSize\" @change=\"clearAlert\"><option :value=\"2\">2 seats</option><option :value=\"3\">3 seats</option><option :value=\"4\">4 seats</option></select>\n            <label class=\"ss2-check\"><input type=\"checkbox\" v-model=\"adjacent\" @change=\"clearAlert\"> Seats must be next to each other</label>\n          </div>\n          <div :class=\"['ss2-match',currentMatches.length ? 'found' : '']\"><strong>{{ currentMatches.length ? 'Matching seats available' : 'No matching seats yet' }}</strong><span v-if=\"currentMatches.length\">{{ formatMatches(currentMatches) }}</span></div>\n          <div class=\"ss2-rule\"></div>\n          <h3>Notification schedule</h3>\n          <div class=\"ss2-time\"><div><label for=\"ss2-from\">From</label><input id=\"ss2-from\" type=\"time\" v-model=\"startTime\" @change=\"clearAlert\"></div><div><label for=\"ss2-until\">Until</label><input id=\"ss2-until\" type=\"time\" v-model=\"endTime\" @change=\"clearAlert\"></div></div>\n          <label class=\"ss2-check\"><input type=\"checkbox\" v-model=\"notificationsEnabled\" @change=\"clearAlert\"> Enable in-app alerts</label>\n          <div class=\"ss2-rule\"></div>\n          <h3>Email alerts <span class=\"ss2-demo\">Demo</span></h3>\n          <p class=\"ss2-help\">Email delivery is disabled in this shared build. Use the demo address to test subscriptions.</p>\n          <label for=\"ss2-email\">Email address</label><input id=\"ss2-email\" type=\"email\" v-model=\"subscriptionEmail\" placeholder=\"demo.student@example.invalid\">\n          <label class=\"ss2-check\"><input type=\"checkbox\" v-model=\"emailAlertsEnabled\"> Receive seat availability emails</label>\n          <button class=\"ss2-primary\" type=\"button\" @click=\"saveSubscription\">Save my subscription</button>\n          <p v-if=\"subscriptionStatus\" class=\"ss2-help\" role=\"status\">{{ subscriptionStatus }}</p>\n          <div class=\"ss2-rule\"></div>\n          <h3>Notifications</h3>\n          <div v-if=\"notificationsEnabled && alertMessage\" class=\"ss2-match found\" role=\"status\"><strong>{{ alertMessage }}</strong><small>{{ alertTime }}</small></div>\n          <div v-if=\"notificationsEnabled && zoneAlertMessage\" class=\"ss2-warning\" role=\"status\">{{ zoneAlertMessage }} <small>{{ zoneAlertTime }}</small></div>\n          <p class=\"ss2-help\" v-if=\"!notificationsEnabled\">In-app alerts are disabled.</p>\n          <p class=\"ss2-help\" v-else-if=\"!alertMessage && !zoneAlertMessage\">Waiting for matching seats during your selected hours.</p>\n        </section>\n      </div>\n      <footer class=\"ss2-footer\">SeatSense · Availability is live; seats are not reserved.</footer>\n    </div>\n    <div v-else class=\"ss2-panel ss2-wait\">Waiting for seat data…</div>\n  </main>\n</template>\n<script>\nexport default {\n\n  data() {\n    return {\n\n      zoneFilter: \"All\",\n      selectedId: null,\n\n      requestMode: \"any\",\n      preferredSeat: \"S1\",\n      preferredZone: \"All\",\n      groupSize: 2,\n      adjacent: true,\n\n      startTime: \"08:00\",\n      endTime: \"18:00\",\n\n      notificationsEnabled: false,\n      subscriptionEmail: \"\",\nemailAlertsEnabled: false,\nsubscriptionStatus: \"\",\n\n      alertMessage: \"\",\n      alertTime: \"\",\n\n      zoneAlertMessage: \"\",\n      zoneAlertTime: \"\"\n\n    };\n  },\n\n  computed: {\n\n    filteredSeats() {\n\n      let seats = this.msg?.payload?.seats || [];\n\n      if (this.zoneFilter === \"A\") {\n\n        return seats.filter(\n          s => Number(s.seatId.slice(1)) <= 4\n        );\n\n      }\n\n      if (this.zoneFilter === \"B\") {\n\n        return seats.filter(\n          s => Number(s.seatId.slice(1)) > 4\n        );\n\n      }\n\n      return seats;\n\n    },\n\n    selectedSeat() {\n\n      let seats = this.msg?.payload?.seats || [];\n\n      return seats.find(\n        s => s.seatId === this.selectedId\n      );\n\n    },\n\n    currentMatches() {\n\n      return this.findMatches(\n        this.msg?.payload?.seats || []\n      );\n\n    }\n\n  },\n\n  watch: {\n\n    msg(newMsg) {\n\n      if (!this.notificationsEnabled) return;\n\n      let payload = newMsg?.payload;\n\n      if (!payload?.seats) return;\n\n      let eventTime = payload.notificationAt;\n\n      if (\n        !eventTime ||\n        !this.isWithinSchedule(eventTime)\n      ) {\n        return;\n      }\n\n      // Filter zone capacity alerts\n\n      let targetZone = this.preferredZone;\n\n      if (this.requestMode === \"specific\") {\n\n        targetZone =\n          Number(this.preferredSeat.slice(1)) <= 4\n          ? \"A\" : \"B\";\n\n      }\n\n      let zoneAlerts = (payload.zoneAlerts || [])\n        .filter(alert =>\n          targetZone === \"All\" ||\n          alert.startsWith(\"Zone \" + targetZone)\n        );\n\n      if (zoneAlerts.length > 0) {\n\n        this.zoneAlertMessage =\n          zoneAlerts.join(\" | \");\n\n        this.zoneAlertTime =\n          new Date(eventTime).toLocaleTimeString();\n\n      }\n\n      // Compare current and previous seat states\n\n      let previous =\n        payload.previousSeatStates || {};\n\n      if (Object.keys(previous).length === 0) {\n        return;\n      }\n\n      let previousSeats = payload.seats.map(s => ({\n\n        seatId: s.seatId,\n        status: previous[s.seatId] || \"UNKNOWN\"\n\n      }));\n\n      let oldMatches =\n        this.findMatches(previousSeats);\n\n      let newMatches =\n        this.findMatches(payload.seats);\n\n      let oldKeys = oldMatches.map(\n        group => group.join(\",\")\n      );\n\n      let fresh = newMatches.filter(\n        group => !oldKeys.includes(group.join(\",\"))\n      );\n\n      if (fresh.length > 0) {\n\n        this.alertMessage =\n          \"Seats matching your request are now available: \"\n          + this.formatMatches(fresh);\n\n        this.alertTime =\n          new Date(eventTime).toLocaleTimeString();\n\n      }\n\n    }\n\n  },\n\n  methods: {\n    saveSubscription() {\n\n    let email = this.subscriptionEmail\n        .trim().toLowerCase();\n\n    if (\n        email !== \"demo.student@example.invalid\"\n    ) {\n        this.subscriptionStatus =\n            \"Use demo.student@example.invalid for this demo.\";\n        return;\n    }\n\n    if (!this.startTime || !this.endTime) {\n\n        this.subscriptionStatus =\n            \"Please select your notification hours.\";\n\n        return;\n    }\n\n    this.send({\n\n        topic: \"subscription/save\",\n\n        payload: {\n\n            email: email,\n\n            request_mode: this.requestMode,\n\n            preferred_seat: this.preferredSeat,\n\n            preferred_zone: this.preferredZone,\n\n            group_size: this.groupSize,\n\n            adjacent: this.adjacent ? 1 : 0,\n\n            start_time: this.startTime,\n\n            end_time: this.endTime,\n\n            timezone: Intl.DateTimeFormat()\n                .resolvedOptions().timeZone,\n\n            enabled: this.emailAlertsEnabled ? 1 : 0\n\n        }\n\n    });\n\n    this.subscriptionStatus =\n        \"Subscription request submitted.\";\n\n},\n\n    clearAlert() {\n\n      this.alertMessage = \"\";\n      this.alertTime = \"\";\n\n      this.zoneAlertMessage = \"\";\n      this.zoneAlertTime = \"\";\n\n    },\n\n    isWithinSchedule(timestamp) {\n\n      if (!this.startTime || !this.endTime) {\n        return false;\n      }\n\n      let minutes = time => {\n\n        let [h,m] = time.split(\":\").map(Number);\n\n        return h * 60 + m;\n\n      };\n\n      let now = new Date(timestamp);\n\n      let current =\n        now.getHours() * 60 + now.getMinutes();\n\n      let start = minutes(this.startTime);\n\n      let end = minutes(this.endTime);\n\n      if (start === end) return true;\n\n      if (start < end) {\n\n        return current >= start && current < end;\n\n      }\n\n      return current >= start || current < end;\n\n    },\n\n    findMatches(seats) {\n\n      let available = new Set(\n\n        seats\n          .filter(s => s.status === \"AVAILABLE\")\n          .map(s => s.seatId)\n\n      );\n\n      let zones = {\n\n        A: [\"S1\",\"S2\",\"S3\",\"S4\"],\n\n        B: [\"S5\",\"S6\",\"S7\",\"S8\"]\n\n      };\n\n      let results = [];\n\n      // Specific seat\n\n      if (this.requestMode === \"specific\") {\n\n        return available.has(this.preferredSeat)\n\n          ? [[this.preferredSeat]]\n\n          : [];\n\n      }\n\n      let selectedZones =\n\n        this.preferredZone === \"All\"\n\n        ? [\"A\",\"B\"]\n\n        : [this.preferredZone];\n\n      for (let zone of selectedZones) {\n\n        let ids = zones[zone];\n\n        // Any available seat\n\n        if (this.requestMode === \"any\") {\n\n          for (let id of ids) {\n\n            if (available.has(id)) {\n\n              results.push([id]);\n\n            }\n\n          }\n\n        }\n\n        // Adjacent group seats\n\n        else if (this.adjacent) {\n\n          for (\n            let i = 0;\n            i <= ids.length - this.groupSize;\n            i++\n          ) {\n\n            let group = ids.slice(\n              i,\n              i + this.groupSize\n            );\n\n            if (group.every(\n              id => available.has(id)\n            )) {\n\n              results.push(group);\n\n            }\n\n          }\n\n        }\n\n        // Non-adjacent seats within the same zone\n\n        else {\n\n          let free = ids.filter(\n            id => available.has(id)\n          );\n\n          let choose = (start, group) => {\n\n            if (group.length === this.groupSize) {\n\n              results.push([...group]);\n\n              return;\n\n            }\n\n            for (let i=start; i<free.length; i++) {\n\n              choose(i+1,[...group,free[i]]);\n\n            }\n\n          };\n\n          choose(0, []);\n\n        }\n\n      }\n\n      return results;\n\n    },\n\n    formatMatches(matches) {\n\n      return matches\n        .map(group => group.join(\", \"))\n        .join(\" | \");\n\n    }\n\n  }\n\n};\n</script><style>\n.ss2{--ink:#142a39;--muted:#5e7280;--line:#dce6eb;--teal:#087f79;--green:#087a54;--red:#b43f45;max-width:1320px;margin:0 auto;padding:22px;background:#f3f7f8;color:var(--ink);font-family:Inter,\"Segoe UI\",Arial,sans-serif;border-radius:18px;line-height:1.5}\n.ss2,.ss2 *{box-sizing:border-box}.ss2 h1,.ss2 h2,.ss2 h3,.ss2 p{margin:0}.ss2 button,.ss2 input,.ss2 select{font:inherit}.ss2 button{cursor:pointer}.ss2 button:focus-visible,.ss2 input:focus-visible,.ss2 select:focus-visible{outline:3px solid #2fa9a0;outline-offset:2px}\n.ss2-hero{background:#142f42;color:#fff;border-radius:18px;padding:30px 32px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}\n.ss2-brand{font-weight:700;font-size:18px;display:flex;align-items:center;gap:10px;color:#e1f7f3;letter-spacing:.02em}.ss2-symbol{display:grid;place-items:center;background:#78dbca;color:#143b43;border-radius:9px;width:30px;height:30px;font-weight:900}\n.ss2-hero h1{font-size:clamp(25px,3.6vw,38px);line-height:1.17;margin:17px 0 8px;letter-spacing:-.04em;font-weight:750}.ss2-hero p{color:#c4d9e3;font-size:14px;max-width:480px}.ss2-live{display:flex;gap:8px;align-items:center;background:#254556;border:1px solid #416071;border-radius:20px;padding:7px 12px;font-size:12px;white-space:nowrap}.ss2-dot{width:9px;height:9px;border-radius:50%;background:#84e2bb}.ss2-muted-dot{background:#a5b2bf}\n.ss2-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}.ss2-metric{border:1px solid var(--line);background:#fff;border-radius:13px;padding:17px 18px;display:flex;flex-direction:column;gap:3px;min-width:0}.ss2-metric span{font-size:13px;font-weight:600;color:var(--muted)}.ss2-metric strong{font-size:clamp(23px,3vw,33px);font-weight:760;letter-spacing:-.04em;line-height:1.25;overflow-wrap:anywhere}.ss2-metric small{color:var(--muted);font-size:11px}.ss2-free strong{color:var(--green)}.ss2-busy strong{color:var(--red)}\n.ss2-warning{background:#fff6df;color:#775112;border:1px solid #f0dfab;border-radius:10px;padding:11px 14px;font-size:13px;margin:0 0 15px}.ss2-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:start}.ss2-panel{background:white;border:1px solid var(--line);border-radius:16px;padding:21px;min-width:0}.ss2-sectionhead{margin-bottom:17px}.ss2-sectionhead h2{font-size:21px;font-weight:750;letter-spacing:-.025em}.ss2-sectionhead p,.ss2-help{color:var(--muted);font-size:13px;margin-top:4px}.ss2-tabs{display:flex;gap:5px;padding:4px;background:#edf3f4;border-radius:10px;margin-bottom:20px}.ss2-tabs button{flex:1;border:0;border-radius:7px;background:transparent;color:#536873;font-weight:600;padding:8px 5px;font-size:13px}.ss2-tabs button.active{background:white;color:var(--teal);box-shadow:0 1px 4px #1537411a}\n.ss2-zone{background:#f5f8f9;border:1px solid #e3ebee;border-radius:12px;padding:14px;margin:12px 0}.ss2-zonehead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:12px}.ss2-zonehead h3{font-size:15px;font-weight:700}.ss2-zonehead span{font-size:12px;font-weight:650;color:var(--green)}.ss2-desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;border-top:5px solid #d8e3e8;padding-top:10px}\n.ss2-seat{border:1px solid;border-radius:10px;min-width:0;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:transform .15s,box-shadow .15s;padding:8px 2px}.ss2-seat:hover{transform:translateY(-2px)}.ss2-seat.selected{outline:3px solid #1d6379;outline-offset:2px}.ss2-seat strong{font-size:17px}.ss2-seat small{font-size:10px;white-space:nowrap}.ss2-chair{display:grid;place-items:center;font-size:18px;width:25px;height:23px;border:1px solid currentColor;border-radius:6px 6px 3px 3px;line-height:1}.ss2-seat.available,.ss2-key.available{background:#e0f5eb;color:#076944;border-color:#88cdb1}.ss2-seat.occupied,.ss2-key.occupied{background:#fce8e8;color:#a02d37;border-color:#e7a2a7}.ss2-seat.unknown,.ss2-key.unknown{background:#e9edf1;color:#586676;border-color:#bdc8d2}.ss2-legend{display:flex;gap:13px;flex-wrap:wrap;margin:18px 0;font-size:12px;color:var(--muted)}.ss2-legend span{display:flex;gap:6px;align-items:center}.ss2-key{display:inline-block;width:11px;height:11px;border:1px solid;border-radius:3px}\n.ss2-selection{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.ss2-selection small{display:block;color:var(--muted);font-size:11px}.ss2-selection button{border:1px solid #a1c8c6;background:white;color:var(--teal);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700}.ss2-recommend{background:#e6f4f1;border:1px solid #c5e4dd;border-radius:11px;padding:14px;display:flex;flex-direction:column;gap:3px;color:#155b56}.ss2-recommend span{font-size:12px}.ss2-recommend strong{font-size:17px}\n.ss2-request h3{font-size:15px;font-weight:700;margin-bottom:8px}.ss2-request label:not(.ss2-check){font-size:12px;font-weight:650;color:#465d6a;display:block;margin:12px 0 5px}.ss2-request input:not([type=checkbox]),.ss2-request select{width:100%;border:1px solid #cbd9de;border-radius:8px;background:#fff;color:var(--ink);padding:10px 11px;min-height:42px;font-size:14px;min-width:0}.ss2-check{display:flex;align-items:flex-start;gap:9px;font-size:13px;margin:15px 0;color:var(--ink);cursor:pointer}.ss2-check input{accent-color:var(--teal);width:17px;height:17px;flex-shrink:0;margin:2px 0}.ss2-time{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ss2-time>div{min-width:0}.ss2-match{border:1px solid #dbe5e9;border-radius:9px;padding:10px 12px;background:#f3f6f8;font-size:13px;color:#536873;display:flex;flex-direction:column;gap:4px;margin:13px 0;overflow-wrap:anywhere}.ss2-match.found{background:#e6f7ee;border-color:#bee4cf;color:#176444}.ss2-rule{height:1px;background:var(--line);margin:19px 0}.ss2-demo{font-size:10px;background:#ecf1f5;color:#536873;padding:3px 6px;border-radius:5px;margin-left:5px}.ss2-primary{width:100%;background:#087f79;color:#fff;border:0;border-radius:9px;padding:12px;font-weight:700}.ss2-primary:hover{background:#076b66}.ss2-footer{font-size:12px;color:var(--muted);text-align:center;padding:16px 0 0}.ss2-wait{margin-top:16px;text-align:center;color:var(--muted)}\n@media(max-width:1000px){.ss2-layout{grid-template-columns:1fr}.ss2-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:520px){.ss2{padding:10px;border-radius:10px}.ss2-hero{padding:19px;flex-direction:column}.ss2-panel{padding:14px}.ss2-metric{padding:12px}.ss2-desk{gap:5px}.ss2-zone{padding:10px}.ss2-seat small{font-size:9px}.ss2-selection{flex-wrap:wrap}.ss2-metrics{gap:8px}}\n</style>\n",
         "noerr": 0,
         "storeOutMessages": true,
         "passthru": false,
@@ -975,8 +923,7 @@
         "y": 400,
         "wires": [
             [
-                "81e1c2a15c7266ef",
-                "9cbdfbb6da43df7a"
+                "81e1c2a15c7266ef"
             ]
         ]
     },
@@ -995,19 +942,6 @@
         "statusType": "auto",
         "x": 1360,
         "y": 400,
-        "wires": []
-    },
-    {
-        "id": "9cbdfbb6da43df7a",
-        "type": "link out",
-        "z": "4f9296ae896fe6f0",
-        "name": "Refresh Admin Dashboard",
-        "mode": "link",
-        "links": [
-            "340328a9da9dbb68"
-        ],
-        "x": 1065,
-        "y": 720,
         "wires": []
     },
     {
@@ -1322,10 +1256,10 @@
                 "vt": "str"
             }
         ],
-        "repeat": "",
+        "repeat": "15",
         "crontab": "",
-        "once": false,
-        "onceDelay": 0.1,
+        "once": true,
+        "onceDelay": 2,
         "topic": "",
         "payload": "",
         "payloadType": "date",
@@ -1576,7 +1510,7 @@
         "wires": [
             [
                 "22ae540e908a5979",
-                "0a1f34b865a650cc"
+                "73bb001a62ad2a01"
             ]
         ]
     },
@@ -1598,49 +1532,6 @@
         "wires": []
     },
     {
-        "id": "0a1f34b865a650cc",
-        "type": "ui-template",
-        "z": "ce9118341db006f6",
-        "group": "dd444a973ba0d394",
-        "page": "",
-        "ui": "",
-        "name": "SeatSense Admin Dashboard",
-        "order": 0,
-        "width": 0,
-        "height": 0,
-        "head": "",
-        "format": "\n<template>\n\n  <div class=\"sa-admin\">\n\n    <header class=\"sa-header\">\n\n      <h1>SeatSense Admin Dashboard</h1>\n      <p>Campus Space Utilization & Analytics</p>\n\n      <small v-if=\"msg?.payload?.updatedAt\">\n        Last updated:\n        {{ formatTime(msg.payload.updatedAt) }}\n      </small>\n\n    </header>\n\n    <div v-if=\"summary\">\n\n      <!-- Historical KPIs -->\n\n      <h2>Historical Overview</h2>\n      <p>Occupancy statistics use {{ summary.complete_snapshots }}\n        complete snapshots out of {{ summary.total_snapshots }} total.\n        Each complete snapshot has equal weight.</p>\n\n      <div class=\"sa-grid\">\n\n        <div class=\"sa-card\">\n          <span>Total Records</span>\n          <strong>{{ summary.total_records }}</strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Total Snapshots</span>\n          <strong>{{ summary.total_snapshots }}</strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Average Occupancy</span>\n          <strong>{{ percent(summary.average_occupancy) }}</strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Peak Occupancy</span>\n          <strong style=\"color:#dc2626\">\n            {{ percent(summary.highest_occupancy) }}\n          </strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Lowest Occupancy</span>\n          <strong style=\"color:#16a34a\">\n            {{ percent(summary.lowest_occupancy) }}\n          </strong>\n        </div>\n\n        <div class=\"sa-card\">\n          <span>Peak Sampled Hour</span>\n          <strong>\n            {{ summary.peak_hour != null\n               ? summary.peak_hour + ':00'\n               : 'N/A' }}\n          </strong>\n          <small>\n            {{ percent(summary.peak_hour_occupancy) }}\n            average occupancy\n          </small>\n        </div>\n\n      </div>\n\n      <!-- Latest Recorded State -->\n\n      <section v-if=\"latest\" class=\"sa-panel\">\n\n        <h2>Latest Recorded Occupancy</h2>\n        <p v-if=\"latest.unknown === 8\">\n          No data: all seats have unknown status.\n        </p>\n        <p v-else-if=\"latest.unknown > 0\">\n          Partial data: {{ latest.unknown }} seats are unknown.\n        </p>\n\n        <div class=\"sa-grid\">\n\n          <div class=\"sa-card\">\n            <span>Available</span>\n            <strong style=\"color:#16a34a\">\n              {{ latest.available }}\n            </strong>\n          </div>\n\n          <div class=\"sa-card\">\n            <span>Occupied</span>\n            <strong style=\"color:#dc2626\">\n              {{ latest.occupied }}\n            </strong>\n          </div>\n\n          <div class=\"sa-card\">\n            <span>Unknown</span>\n            <strong style=\"color:#64748b\">\n              {{ latest.unknown }}\n            </strong>\n          </div>\n\n        </div>\n\n      </section>\n\n      <!-- Occupancy Chart -->\n\n      <section class=\"sa-panel\">\n\n        <h2>Occupancy Trend</h2>\n\n        <p>Last 30 recorded snapshots</p>\n        <small>Blue: complete data. Amber: confirmed minimum\n          occupancy. No data: all seats unknown.</small>\n\n        <div v-if=\"trend.length\" class=\"sa-chart\">\n\n          <div\n            v-for=\"item in trend\"\n            :key=\"item.snapshot_id\"\n            class=\"sa-column\">\n\n            <strong>{{ item.occupancy == null ? 'No data' : (item.unknown > 0 ? 'Min ' : '') + percent(item.occupancy) }}</strong>\n\n            <div class=\"sa-bar-track\">\n\n              <div\n                v-if=\"item.occupancy != null\" class=\"sa-bar\"\n                :style=\"{\n                  height: item.occupancy + '%', background: item.unknown > 0 ? '#d97706' : '#2563eb'\n                }\"\n                :title=\"percent(item.occupancy)\">\n              </div>\n\n            </div>\n\n            <small>\n              {{ formatTime(item.event_time) }}\n            </small>\n\n          </div>\n\n        </div>\n\n        <p v-else>No historical readings.</p>\n\n      </section>\n\n      <!-- Zone Comparison -->\n\n      <section v-if=\"latest\" class=\"sa-panel\">\n\n        <h2>Zone Comparison</h2>\n\n        <div class=\"sa-zone\">\n\n          <strong>Zone A</strong>\n\n          <span>\n            {{ latest.zone_a_occupied }} / 4 occupied | {{ latest.zone_a_unknown }} unknown\n          </span>\n\n          <div class=\"sa-progress\">\n\n            <div\n              :style=\"{\n                width: latest.zone_a_occupied / 4 * 100 + '%'\n              }\">\n            </div>\n\n          </div>\n\n        </div>\n\n        <div class=\"sa-zone\">\n\n          <strong>Zone B</strong>\n\n          <span>\n            {{ latest.zone_b_occupied }} / 4 occupied | {{ latest.zone_b_unknown }} unknown\n          </span>\n\n          <div class=\"sa-progress\">\n\n            <div\n              :style=\"{\n                width: latest.zone_b_occupied / 4 * 100 + '%'\n              }\">\n            </div>\n\n          </div>\n\n        </div>\n\n      </section>\n\n      <!-- Seat Duration Statistics -->\n\n      <section class=\"sa-panel\">\n\n        <h2>Seat Usage Duration</h2>\n\n        <p>Estimated duration based on recorded intervals.</p>\n\n        <div class=\"sa-table-container\">\n\n          <table class=\"sa-table\">\n\n            <thead>\n\n              <tr>\n                <th>Seat</th>\n                <th>Zone</th>\n                <th>Occupied (s)</th>\n                <th>Available (s)</th>\n              </tr>\n\n            </thead>\n\n            <tbody>\n\n              <tr\n                v-for=\"seat in duration\"\n                :key=\"seat.seat_id\">\n\n                <td>{{ seat.seat_id }}</td>\n\n                <td>Zone {{ seat.zone }}</td>\n\n                <td style=\"color:#dc2626\">\n                  {{ seat.occupied_seconds }}\n                </td>\n\n                <td style=\"color:#16a34a\">\n                  {{ seat.available_seconds }}\n                </td>\n\n              </tr>\n\n            </tbody>\n\n          </table>\n\n        </div>\n\n        <small>\n          Gaps longer than 120 seconds and intervals\n          after the last reading are excluded.\n        </small>\n\n      </section>\n\n    </div>\n\n    <p v-else>Waiting for historical analytics...</p>\n\n  </div>\n\n</template>\n\n<script>\n\nexport default {\n\n  computed: {\n\n    summary() {\n      return this.msg?.payload?.summary || null;\n    },\n\n    duration() {\n      return this.msg?.payload?.duration || [];\n    },\n\n    trend() {\n      return this.msg?.payload?.trend || [];\n    },\n\n    latest() {\n      return this.trend.length\n        ? this.trend[this.trend.length - 1]\n        : null;\n    }\n\n  },\n\n  methods: {\n\n    formatTime(timestamp) {\n\n      return new Date(timestamp)\n        .toLocaleTimeString();\n\n    },\n\n    percent(value) {\n\n      if (value === null || value === undefined) {\n        return \"N/A\";\n      }\n\n      return Number(value).toFixed(1) + \"%\";\n\n    }\n\n  }\n\n};\n\n</script>\n\n<style>\n\n.sa-admin {\n  max-width:1300px;\n  margin:0 auto;\n  padding:24px;\n  background:#f1f5f9;\n  color:#17243a;\n  font-family:Arial,sans-serif;\n  border-radius:16px;\n}\n\n.sa-header {\n  padding:24px;\n  background:#173d62;\n  color:white;\n  border-radius:14px;\n  margin-bottom:25px;\n}\n\n.sa-header h1 {\n  font-size:28px;\n  margin-bottom:8px;\n}\n\n.sa-admin h2 {\n  margin:18px 0;\n  color:#173d62;\n}\n\n.sa-grid {\n  display:grid;\n  grid-template-columns:repeat(2,minmax(0,1fr));\n  gap:14px;\n  margin:15px 0;\n}\n\n.sa-card {\n  padding:20px;\n  border-radius:12px;\n  background:white;\n  border:1px solid #dbe4ec;\n}\n\n.sa-card strong {\n  display:block;\n  font-size:28px;\n  margin:12px 0;\n}\n\n.sa-card span,\n.sa-card small {\n  color:#64748b;\n}\n\n.sa-panel {\n  background:white;\n  border:1px solid #dbe4ec;\n  padding:22px;\n  border-radius:14px;\n  margin:20px 0;\n}\n\n.sa-chart {\n  display:flex;\n  align-items:flex-end;\n  gap:16px;\n  overflow-x:auto;\n  padding:20px 0;\n}\n\n.sa-column {\n  flex:1;\n  min-width:85px;\n  text-align:center;\n}\n\n.sa-bar-track {\n  height:180px;\n  background:#edf2f7;\n  display:flex;\n  align-items:flex-end;\n  border-radius:7px;\n  margin:12px 0;\n}\n\n.sa-bar {\n  width:100%;\n  background:#2563eb;\n  border-radius:6px 6px 0 0;\n}\n\n.sa-zone {\n  margin:20px 0;\n}\n\n.sa-zone span {\n  float:right;\n}\n\n.sa-progress {\n  height:14px;\n  background:#e2e8f0;\n  border-radius:10px;\n  overflow:hidden;\n  margin-top:12px;\n}\n\n.sa-progress div {\n  background:#ef4444;\n  height:100%;\n  border-radius:10px;\n}\n\n.sa-table-container {\n  overflow-x:auto;\n}\n\n.sa-table {\n  border-collapse:collapse;\n  width:100%;\n  margin:16px 0;\n}\n\n.sa-table th {\n  background:#173d62;\n  color:white;\n  text-align:left;\n}\n\n.sa-table td,\n.sa-table th {\n  padding:13px;\n  border-bottom:1px solid #e2e8f0;\n}\n\n.sa-table tbody tr:nth-child(even) {\n  background:#f8fafc;\n}\n\n@media (min-width:768px) {\n\n  .sa-grid {\n    grid-template-columns:repeat(3,minmax(0,1fr));\n  }\n\n}\n\n</style>\n",
-        "noerr": 0,
-        "storeOutMessages": true,
-        "passthru": true,
-        "resendOnRefresh": true,
-        "templateScope": "local",
-        "className": "",
-        "x": 210,
-        "y": 1040,
-        "wires": [
-            []
-        ]
-    },
-    {
-        "id": "340328a9da9dbb68",
-        "type": "link in",
-        "z": "ce9118341db006f6",
-        "name": "Receive Admin Refresh",
-        "links": [
-            "9cbdfbb6da43df7a"
-        ],
-        "x": 755,
-        "y": 1060,
-        "wires": [
-            [
-                "75ce02564e34c189",
-                "91bd6f45c1e1f4a1",
-                "2d56e0882813fdae"
-            ]
-        ]
-    },
-    {
         "id": "805694d074114e02",
         "type": "global-config",
         "env": [],
@@ -1649,6 +1540,197 @@
             "node-red-node-sqlite": "3.0.0",
             "node-red-node-email": "5.5.2"
         }
+    },
+    {
+        "id": "73bb001a62ad1c01",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Portal Cache Seat Snapshot",
+        "func": "\nconst p=msg.payload;\nif(!p || !Array.isArray(p.seats)) return null;\nflow.set('ssPortalSnapshot',{receivedAt:Date.now(),payload:{\n seats:p.seats.map(s=>({seatId:s.seatId,status:s.status})),\n total:p.total,available:p.available,occupied:p.occupied,unknown:p.unknown,\n occupancy:p.occupancy,recommendation:p.recommendation,\n previousSeatStates:p.previousSeatStates||{},notificationAt:p.notificationAt||null,\n zoneAlerts:p.zoneAlerts||[]\n}});\nreturn null;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1150,
+        "y": 760,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "73bb001a62ad1c02",
+        "type": "http in",
+        "z": "4f9296ae896fe6f0",
+        "name": "Portal Internal Snapshot",
+        "url": "/seatsense-internal/snapshot",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 270,
+        "y": 810,
+        "wires": [
+            [
+                "73bb001a62ad1c03"
+            ]
+        ]
+    },
+    {
+        "id": "73bb001a62ad1c03",
+        "type": "function",
+        "z": "4f9296ae896fe6f0",
+        "name": "Portal Read Live Snapshot",
+        "func": "\nconst state=flow.get('ssPortalSnapshot');\nmsg.headers={'Cache-Control':'no-store','Content-Type':'application/json'};\nif(!state || Date.now()-state.receivedAt>45000){msg.statusCode=503;msg.payload={error:'No recent snapshot'};}\nelse{msg.statusCode=200;msg.payload=state.payload;}\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 540,
+        "y": 810,
+        "wires": [
+            [
+                "73bb001a62ad1c04"
+            ]
+        ]
+    },
+    {
+        "id": "73bb001a62ad1c04",
+        "type": "http response",
+        "z": "4f9296ae896fe6f0",
+        "name": "Portal Snapshot Response",
+        "statusCode": "",
+        "headers": {},
+        "x": 810,
+        "y": 810,
+        "wires": []
+    },
+    {
+        "id": "73bb001a62ad2a01",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Admin Account Check Tables",
+        "func": "msg.adminAnalytics=msg.payload;\nmsg.topic=\"SELECT COUNT(*) AS present FROM sqlite_master WHERE type='table' AND name IN ('auth_users','auth_alert_preferences')\";\nmsg.payload=[];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 1200,
+        "wires": [
+            [
+                "73bb001a62ad2a02"
+            ]
+        ]
+    },
+    {
+        "id": "73bb001a62ad2a02",
+        "type": "sqlite",
+        "z": "ce9118341db006f6",
+        "mydb": "73c53eb7a1b01554",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Admin Account Schema Check",
+        "x": 600,
+        "y": 1200,
+        "wires": [
+            [
+                "73bb001a62ad2a03"
+            ]
+        ]
+    },
+    {
+        "id": "73bb001a62ad2a03",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Admin Account Query Totals",
+        "func": "if(Number(msg.payload?.[0]?.present)!==2){\n msg.payload={...msg.adminAnalytics,accounts:null};delete msg.adminAnalytics;return [null,msg];\n}\nmsg.topic=\"SELECT COUNT(u.email) AS registered, COALESCE(SUM(CASE WHEN json_valid(p.preferences) THEN CASE WHEN json_extract(p.preferences,'$.enabled')=1 THEN 1 ELSE 0 END ELSE 0 END),0) AS enabled, COALESCE(SUM(CASE WHEN p.last_sent_at IS NOT NULL THEN 1 ELSE 0 END),0) AS notified FROM auth_users u LEFT JOIN auth_alert_preferences p ON p.email=u.email\";\nmsg.payload=[];\nreturn [msg,null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 890,
+        "y": 1200,
+        "wires": [
+            [
+                "73bb001a62ad2a04"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "73bb001a62ad2a04",
+        "type": "sqlite",
+        "z": "ce9118341db006f6",
+        "mydb": "73c53eb7a1b01554",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Admin Account Aggregate Counts",
+        "x": 1150,
+        "y": 1200,
+        "wires": [
+            [
+                "73bb001a62ad2a05"
+            ]
+        ]
+    },
+    {
+        "id": "73bb001a62ad2a05",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Admin Account Attach Totals",
+        "func": "const row=msg.payload?.[0];\nmsg.payload={...msg.adminAnalytics,accounts:row?{registered:Number(row.registered),enabled:Number(row.enabled),notified:Number(row.notified)}:null};\ndelete msg.adminAnalytics;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1390,
+        "y": 1200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "73bb001a62ad2a06",
+        "type": "catch",
+        "z": "ce9118341db006f6",
+        "name": "Admin Account SQL Error",
+        "scope": [
+            "73bb001a62ad2a02",
+            "73bb001a62ad2a04"
+        ],
+        "uncaught": false,
+        "x": 600,
+        "y": 1260,
+        "wires": [
+            [
+                "73bb001a62ad2a07"
+            ]
+        ]
+    },
+    {
+        "id": "73bb001a62ad2a07",
+        "type": "function",
+        "z": "ce9118341db006f6",
+        "name": "Admin Account Unavailable",
+        "func": "if(!msg.adminAnalytics)return null;\nmsg.payload={...msg.adminAnalytics,accounts:null};delete msg.adminAnalytics;delete msg.error;return msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 880,
+        "y": 1260,
+        "wires": [
+            []
+        ]
     },
     {
         "id": "bafe98c014d23001",
@@ -1677,6 +1759,47 @@
             [
                 "fcda3ef32e0c4c7a"
             ]
+        ]
+    },
+    {
+        "id": "bafe98c014d23003",
+        "type": "function",
+        "z": "2df7db6c881e1296",
+        "name": "Prepare Admin Device Alerts",
+        "func": "\nconst changes = Array.isArray(msg.deviceChanges)\n    ? msg.deviceChanges.filter(c =>\n        c &&\n        /^ESP32-0[1-4]$/.test(c.deviceId || \"\") &&\n        [\"ONLINE\", \"OFFLINE\"].includes(c.newStatus) &&\n        [\"ONLINE\", \"OFFLINE\", \"UNKNOWN\"].includes(c.previousStatus) &&\n        c.previousStatus !== c.newStatus\n    )\n    : [];\n\nif (!changes.length) return null;\n\nmsg.headers = {\"content-type\": \"application/json\"};\nmsg.payload = {deviceChanges: changes};\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 910,
+        "y": 440,
+        "wires": [
+            [
+                "bafe98c014d23004"
+            ]
+        ]
+    },
+    {
+        "id": "bafe98c014d23004",
+        "type": "http request",
+        "z": "2df7db6c881e1296",
+        "name": "Send Device Events to Admin Portal",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://127.0.0.1:1882/internal/device-events",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "x": 1160,
+        "y": 440,
+        "wires": [
+            []
         ]
     }
 ]
