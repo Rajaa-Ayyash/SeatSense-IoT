@@ -1,6 +1,7 @@
 ﻿const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
+const { addHealthBridge } = require("./add-health-bridge.cjs");
 
 const root = path.resolve(__dirname, "..");
 
@@ -180,6 +181,8 @@ flows.push({
 });
 
 console.log("SUCCESS: Admin device alert bridge added.");
+addHealthBridge(flows, manager);
+console.log("SUCCESS: Independent health snapshot bridge added.");
 fs.writeFileSync(
     path.join(root, "integration/complete-flows.json"),
     JSON.stringify(flows, null, 4) + "\n",

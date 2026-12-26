@@ -32,6 +32,7 @@ const { createAdminPortal } = require('../auth/admin.cjs');
   try {
     let response = await fetch(base + '/api/analytics');
     assert.equal(response.status, 401, 'analytics endpoint must require authentication');
+    assert.equal((await fetch(base + '/api/health')).status,401,'health endpoint requires authentication');
 
     response = await fetch(base + '/login', { method: 'POST', redirect: 'manual', headers: {
       'content-type': 'application/x-www-form-urlencoded', origin: base
@@ -46,7 +47,12 @@ const { createAdminPortal } = require('../auth/admin.cjs');
 
     response = await fetch(base + '/', { headers: { cookie } });
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /Management dashboard/);
+    const html = await response.text();
+    assert.match(html, /Management dashboard/);
+    assert.match(html, /System Health Center/);
+    response = await fetch(base + '/api/health',{headers:{cookie}});
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).mode,'WAITING');
 
     response = await fetch(base + '/api/analytics', { headers: { cookie } });
     assert.equal(response.status, 200);
@@ -60,6 +66,8 @@ const { createAdminPortal } = require('../auth/admin.cjs');
     assert.equal(response.status, 303);
     response = await fetch(base + '/api/analytics', { headers: { cookie } });
     assert.equal(response.status, 401, 'logout must invalidate the session');
+    assert.equal((await fetch(base + '/api/health',{headers:{cookie}})).status,401);
+    console.log('PASS: protected system health endpoint and dashboard');
     console.log('PASS: logout invalidates access');
   } finally {
     await new Promise(resolve => server.close(resolve));

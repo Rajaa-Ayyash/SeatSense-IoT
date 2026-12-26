@@ -238,3 +238,101 @@ all 49 automated tests passed successfully.
 
 Integrated Node-RED flow generation completed without
 unexpected changes.
+
+---
+
+## Smart Fault Diagnosis & Incident Management Testing
+
+### Test Environment
+
+- Four simulated ESP32 devices.
+- Eight ultrasonic seat sensors.
+- Wokwi simulation environment.
+- Mosquitto MQTT broker.
+- Node-RED integrated middleware.
+- Node.js authentication and incident management services.
+- SQLite persistent storage.
+- Student and administrator dashboards.
+- SMTP administrator notification service.
+
+### Automated Incident Management Tests
+
+| Test scenario | Result |
+|---|---|
+| Healthy startup without artificial incidents | PASS |
+| Temporary UNKNOWN reading without incident creation | PASS |
+| Sustained UNKNOWN reading creates a single sensor incident | PASS |
+| Confirmed sensor recovery resolves the existing incident | PASS |
+| Device offline does not generate false sensor faults | PASS |
+| Broker interruption suppresses unsupported fault diagnosis | PASS |
+| Existing sensor incident remains unverified during device loss | PASS |
+| Missing health feed creates a monitoring incident | PASS |
+| Missed monitoring gap detected during ingestion | PASS |
+| Unknown startup states do not create false faults | PASS |
+| Invalid, duplicate, future and out-of-order inputs rejected | PASS |
+| Incident persistence across service restart | PASS |
+| Observed uptime excludes unverified monitoring intervals | PASS |
+| Sensor email aggregation and persistent notification states | PASS |
+| Failed and ambiguous SMTP attempts are recorded | PASS |
+
+**Incident management tests: 15 passed.**
+
+### Integration and Health API Tests
+
+| Test scenario | Result |
+|---|---|
+| Independent health bridge preserves existing middleware | PASS |
+| Integrated flow retains existing device alert bridge | PASS |
+| Health endpoint validates observations and persists incidents | PASS |
+| Administrator health endpoint requires authentication | PASS |
+
+### Manual End-to-End Validation
+
+| Scenario | Observed result | Status |
+|---|---|---|
+| Normal operation | Four ESP32 devices online | PASS |
+| Individual device interruption | Correct device offline incident | PASS |
+| Associated seat handling | Affected seats become UNKNOWN without false sensor faults | PASS |
+| Device recovery | Device returns online and incident is resolved | PASS |
+| Invalid sensor reading | Suspected sensor fault is detected | PASS |
+| Sensor fault notification | SMTP notification status recorded as SENT | PASS |
+| Sensor recovery | Incident resolved and recovery notification recorded as SENT | PASS |
+| Node-RED interruption | Health monitoring becomes unavailable | PASS |
+| Unavailable monitoring | Device states become unverified instead of falsely offline | PASS |
+| Historical fallback | Student dashboard displays historical estimates | PASS |
+| Monitoring recovery | Confirmed live health observations resume | PASS |
+| Partial recovery | Student dashboard displays confirmed available seats | PASS |
+| Full device recovery | Four devices online and zero open incidents | PASS |
+| Incident history | Resolved incidents and durations remain visible | PASS |
+
+SMTP SENT status confirms successful submission to the
+configured SMTP service, not guaranteed inbox placement.
+
+### Final Regression Validation
+
+| Test suite | Passed checks |
+|---|---:|
+| Multi-device middleware | 7 |
+| Application functionality | 12 |
+| Administrator portal | 3 |
+| SQLite analytics | 9 |
+| Historical availability fallback | 6 |
+| Student snapshot provider | 6 |
+| Administrator alert aggregation | 7 |
+| Incident management | 15 |
+| Health bridge integration | 2 |
+| Health portal integration | 1 |
+| **Total** | **68** |
+
+**Final result: 68 passed, 0 failed.**
+
+The integrated Node-RED flow was successfully generated with
+the independent health monitoring bridge.
+
+Existing application, middleware, authentication, analytics,
+historical fallback, and notification tests continued to pass.
+
+The Smart Fault Diagnosis & Incident Management feature
+successfully demonstrated fault isolation, persistent
+incident tracking, observed reliability monitoring, and
+automatic recovery.

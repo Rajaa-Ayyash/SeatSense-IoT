@@ -1502,3 +1502,161 @@ all 49 automated tests passed successfully.
 
 Integrated Node-RED flow generation completed without
 unexpected changes.
+
+---
+
+## Smart Fault Diagnosis & Incident Management
+
+SeatSense includes an intelligent system health monitoring
+and incident management mechanism designed to improve system
+reliability, fault detection, and operational visibility.
+
+### System Health Center
+
+The administrator dashboard provides a dedicated health
+monitoring section displaying:
+
+- Online and offline ESP32 devices.
+- Individual device connectivity status.
+- Associated seat and sensor states.
+- Suspected sensor faults.
+- Active incidents.
+- Recently resolved incidents.
+- Observed device uptime percentages.
+- Observed online and offline durations.
+- Incident timestamps and elapsed durations.
+- Recommended troubleshooting actions.
+- Incident notification status.
+
+### Intelligent Fault Diagnosis
+
+The system distinguishes between different failure scenarios:
+
+| Failure type | Detection mechanism |
+|---|---|
+| Device offline | Existing heartbeat timeout mechanism |
+| Suspected sensor fault | Sustained UNKNOWN seat readings while the associated device remains online |
+| MQTT broker interruption | Broker connectivity status |
+| Monitoring interruption | Missing health snapshots |
+
+A suspected sensor fault is identified when an individual seat
+remains UNKNOWN for at least 30 seconds while its associated
+ESP32 device is online and broker connectivity is confirmed.
+
+Temporary invalid readings do not immediately trigger incidents.
+
+When a device goes offline, its associated UNKNOWN seats are
+not incorrectly classified as independent sensor faults.
+
+When broker connectivity or health monitoring is unavailable,
+the system avoids unsupported device and sensor diagnoses.
+
+An UNKNOWN reading indicates a possible sensor or telemetry
+problem rather than a confirmed physical hardware failure.
+
+### Incident Lifecycle Management
+
+Incidents are automatically:
+
+1. Detected and classified.
+2. Recorded in the SQLite database.
+3. Displayed in the administrator dashboard.
+4. Updated while the fault persists.
+5. Resolved when valid recovery evidence becomes available.
+6. Preserved in the resolved incident history.
+
+Previously recorded incidents remain available after
+application restarts.
+
+Duplicate observations do not create duplicate active incidents.
+
+### Device Reliability Monitoring
+
+The system calculates observed device uptime using confirmed
+online and offline observation intervals.
+
+Observed uptime is calculated as:
+
+    Uptime (%) = Online Time / (Online Time + Offline Time) ? 100
+
+Monitoring gaps and unverified device states are excluded.
+
+These measurements represent observed reliability rather
+than guaranteed lifetime availability.
+
+### Administrator Notifications
+
+Suspected sensor faults and sensor recovery events generate
+administrator email notifications.
+
+The notification mechanism:
+
+- Prevents duplicate incident notifications.
+- Groups pending sensor incident notifications when possible.
+- Records notification delivery states in SQLite.
+- Exposes failed or unconfirmed email attempts.
+- Uses the configured SEATSENSE_ADMIN_ALERT_EMAIL recipient.
+
+Existing device connectivity notifications continue through
+the previously implemented administrator alert aggregation
+mechanism.
+
+This avoids introducing duplicate device offline and
+recovery emails.
+
+### System Architecture
+
+The health monitoring mechanism integrates with the existing
+SeatSense architecture through an independent health bridge:
+
+    ESP32 Sensors
+          |
+          v
+    MQTT Broker
+          |
+          v
+    Node-RED Middleware
+          |
+          v
+    Independent Health Snapshot Bridge
+          |
+          v
+    Incident Management Service
+          |
+          +--> SQLite Incident History
+          |
+          +--> Administrator Email Notifications
+          |
+          +--> Administrator System Health Center
+
+The existing occupancy processing, student notifications,
+historical analytics, authentication, and historical
+availability fallback remain operational.
+
+### Fault Recovery and Resilience
+
+When live monitoring becomes unavailable:
+
+- Device and sensor states are marked as unverified.
+- Unsupported fault classifications are avoided.
+- Monitoring interruptions are recorded.
+- The student dashboard can activate historical estimation mode.
+
+When live data becomes available again:
+
+- Confirmed device and seat states are restored.
+- Recovered incidents are resolved automatically.
+- The student dashboard returns to partial or live operation.
+- Incident history remains available for administrator review.
+
+### Validation
+
+The implementation was validated using automated tests and
+four simulated ESP32 devices in Wokwi.
+
+Validation included isolated device failures, suspected sensor
+faults, monitoring interruptions, historical fallback,
+automatic recovery, persistent incident history, and
+notification handling.
+
+All 68 automated validation checks passed successfully.

@@ -6,6 +6,8 @@ const path = require('node:path');
 const os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
 const { createAlerts } = require('./alerts.cjs');
+const { createIncidentManager } = require('./incident-manager.cjs');
+const { incidentEmail } = require('./incident-email-templates.cjs');
 const {
     createDeviceAlertBatcher
 } = require('./device-alert-batcher.cjs');
@@ -28,11 +30,12 @@ const cookies = req => Object.fromEntries((req.headers.cookie||'').split(';').ma
 
 const authValidationScript = "'use strict';\n(() => {\n  const form = document.querySelector('main.card form');\n  if (!form) return;\n  const notice = document.querySelector('.notice--error');\n  if (notice) notice.focus();\n\n  const fields = Array.from(form.querySelectorAll('input:not([type=\"hidden\"])'));\n  const errors = new Map();\n  const touched = new Set();\n  let submitted = false;\n  const universityEmail = /^[a-z0-9][a-z0-9._+-]{0,63}@stu\\.najah\\.edu$/i;\n\n  function messageFor(field) {\n    const value = field.value;\n    if (!value) {\n      return { email: 'Enter your university email.', password: 'Enter your password.', confirm: 'Confirm your password.', code: 'Enter the verification code.' }[field.name] || 'This field is required.';\n    }\n    if (field.name === 'email' && !universityEmail.test(value.trim())) return 'Use a valid @stu.najah.edu email address.';\n    if (field.name === 'code' && !/^[0-9]{6}$/.test(value)) return 'Enter exactly 6 digits.';\n    if (field.autocomplete === 'new-password') {\n      if (value.length < 12 || value.length > 128) return 'Use 12 to 128 characters.';\n      if (field.name === 'confirm' && value !== form.elements.password.value) return 'Passwords do not match.';\n    }\n    if (field.validity.typeMismatch || field.validity.patternMismatch || field.validity.tooLong) return 'Check this value and try again.';\n    return '';\n  }\n\n  function validate(field) {\n    const message = messageFor(field);\n    const show = Boolean(message && (submitted || touched.has(field)));\n    const error = errors.get(field);\n    error.textContent = show ? message : '';\n    error.hidden = !show;\n    if (show) field.setAttribute('aria-invalid', 'true');\n    else field.removeAttribute('aria-invalid');\n    return !message;\n  }\n\n  for (const field of fields) {\n    const row = document.createElement('div');\n    row.className = 'auth-field';\n    field.before(row);\n    row.append(field);\n    if (field.type === 'password') {\n      row.classList.add('auth-password');\n      const control = document.createElement('button');\n      control.type = 'button';\n      control.className = 'auth-reveal';\n      control.textContent = 'Show';\n      const label = field.name === 'confirm' ? 'confirmation password' : 'password';\n      control.setAttribute('aria-label', 'Show ' + label);\n      control.setAttribute('aria-controls', field.id);\n      control.addEventListener('click', () => {\n        const show = field.type === 'password';\n        field.type = show ? 'text' : 'password';\n        control.textContent = show ? 'Hide' : 'Show';\n        control.setAttribute('aria-label', (show ? 'Hide ' : 'Show ') + label);\n      });\n      row.append(control);\n    }\n    const error = document.createElement('div');\n    error.className = 'auth-field-error';\n    error.id = 'validation-' + field.id;\n    error.setAttribute('aria-live', 'polite');\n    error.hidden = true;\n    row.after(error);\n    const description = field.getAttribute('aria-describedby');\n    field.setAttribute('aria-describedby', [description, error.id].filter(Boolean).join(' '));\n    errors.set(field, error);\n    field.addEventListener('blur', () => {\n      touched.add(field);\n      validate(field);\n    });\n    field.addEventListener('input', () => {\n      if (notice) notice.hidden = true;\n      if (touched.has(field) || submitted || field.autocomplete === 'new-password') {\n        touched.add(field);\n        validate(field);\n      }\n      if (field.name === 'password' && form.elements.confirm && (form.elements.confirm.value || touched.has(form.elements.confirm))) {\n        touched.add(form.elements.confirm);\n        validate(form.elements.confirm);\n      }\n    });\n  }\n  form.addEventListener('submit', event => {\n    submitted = true;\n    const invalid = fields.filter(field => !validate(field));\n    if (invalid.length) {\n      event.preventDefault();\n      if (notice) notice.hidden = true;\n      invalid[0].focus();\n    }\n  });\n  // Only disable native popups after accessible inline validation is installed.\n  form.noValidate = true;\n})();\n";
 
-function createPortal({sendCode, sendAlert, sendDeviceAlert, snapshot, vuePath, uiPath, cssPath, databasePath=':memory:', now=Date.now, port=1882}) {
+function createPortal({sendCode, sendAlert, sendDeviceAlert, sendIncidentAlert, snapshot, vuePath, uiPath, cssPath, databasePath=':memory:', now=Date.now, port=1882}) {
   const secret = crypto.randomBytes(32);
   const db = new DatabaseSync(databasePath);
   db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS auth_users (email TEXT PRIMARY KEY, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)');
   const alerts=createAlerts({db,snapshot,sendAlert,now});
+  const incidents = createIncidentManager({db,now,sendBatch:sendIncidentAlert});
   const studentSnapshot = createStudentSnapshotProvider({
       db,
       snapshot,
@@ -127,7 +130,7 @@ input[aria-invalid="true"]:focus-visible{outline-color:#dc2626}
       if(!origins.has('http://'+req.headers.host))return json(res,403,{error:'Invalid host'});
       const url = new URL(req.url,'http://localhost:'+port);
       const p=url.pathname, auth=session(req);
-      if(req.method==='POST' && p!=='/internal/device-events' && !origins.has(req.headers.origin)) return json(res,403,{error:'Invalid origin'});
+      if(req.method==='POST' && !['/internal/device-events','/internal/health-snapshot'].includes(p) && !origins.has(req.headers.origin)) return json(res,403,{error:'Invalid origin'});
       if(req.method==='GET'&&p==='/auth-ui.js')return reply(res,200,'text/javascript; charset=utf-8',authValidationScript);
       if(req.method==='GET'&&p==='/')return auth?redirect(res,'/student'):login(res);
       if(req.method==='GET'&&(p==='/register'||p==='/forgot'))return auth?redirect(res,'/student'):login(res,'',false,200,{},p.slice(1));
@@ -200,6 +203,18 @@ input[aria-invalid="true"]:focus-visible{outline-color:#dc2626}
       if(req.method==='POST'&&p==='/logout'){
         sessions.delete(cookies(req).ss_session);tickets.delete(cookies(req).ss_ticket);challenges.delete(cookies(req).ss_challenge);return redirect(res,'/',[cookie('ss_session','',0),cookie('ss_challenge','',0),cookie('ss_ticket','',0)]);
       }
+      // Independent health feed. Local Node-RED only; no cross-origin browser calls.
+      if(req.method==='POST' && p==='/internal/health-snapshot'){
+        const remote=req.socket.remoteAddress||'';
+        if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(remote) ||
+           req.headers.origin || req.headers['sec-fetch-site']) return json(res,403,{error:'Local service access only'});
+        if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return json(res,415,{error:'JSON required'});
+        let raw='';
+        for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>8192)return json(res,413,{error:'Payload too large'});}
+        let payload;try{payload=JSON.parse(raw);}catch{return json(res,400,{error:'Invalid JSON'});}
+        const result=incidents.ingest(payload);
+        return json(res,result.reason==='INVALID'?400:200,result);
+      }
       // Local Node-RED -> portal device-state bridge. This listener is bound to loopback only.
       if(req.method==='POST' && p==='/internal/device-events'){
         const remote=req.socket.remoteAddress||'';
@@ -242,8 +257,8 @@ input[aria-invalid="true"]:focus-visible{outline-color:#dc2626}
       return json(res,404,{error:'Not found'});
     }catch{if(!res.headersSent)return json(res,400,{error:'Request could not be completed'});res.end();}
   });
-  server.on('listening',()=>alerts.start());
-  server.on('close',()=>{alerts.stop();db.close();});
+  server.on('listening',()=>{alerts.start();incidents.start();});
+  server.on('close',()=>{incidents.stop();alerts.stop();db.close();});
   return server;
 }
 module.exports={createPortal};
@@ -306,8 +321,19 @@ const sendDeviceAlert = async (change) => {
         throw Error('Admin recipient not accepted');
     }
 };
+
+  // Same configured admin recipient and SMTP transport; existing device alerts are unchanged.
+  const sendIncidentAlert=async events=>{
+    const result=await transport.sendMail({
+      from:{name:'SeatSense',address:user},
+      to:ADMIN_EMAIL,
+      ...incidentEmail(events)
+    });
+    if(!result.accepted?.some(address=>String(address).toLowerCase()===ADMIN_EMAIL))
+      throw Error('Admin recipient not accepted');
+  };
   const snapshot=async()=>{const r=await fetch('http://127.0.0.1:1881/seatsense-internal/snapshot',{signal:AbortSignal.timeout(3000)});if(!r.ok)throw Error('No data');return r.json();};
-  const server=createPortal({sendCode,sendAlert,sendDeviceAlert,snapshot,databasePath:path.resolve(__dirname,'../../data/seatsense.db'),vuePath:path.join(runtime,'node_modules','vue','dist','vue.global.prod.js'),uiPath:path.join(__dirname,'student-ui.js'),cssPath:path.join(__dirname,'student-ui.css')});
+  const server=createPortal({sendCode,sendAlert,sendDeviceAlert,sendIncidentAlert,snapshot,databasePath:path.resolve(__dirname,'../../data/seatsense.db'),vuePath:path.join(runtime,'node_modules','vue','dist','vue.global.prod.js'),uiPath:path.join(__dirname,'student-ui.js'),cssPath:path.join(__dirname,'student-ui.css')});
   server.listen(1882,'127.0.0.1',()=>console.log('SeatSense student login: http://localhost:1882'));
   transport.verify().then(()=>console.log('SMTP connection verified.')).catch(()=>console.error('SMTP verification failed. Check Gmail address and App Password.'));
 }
