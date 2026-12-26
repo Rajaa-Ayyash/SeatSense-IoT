@@ -138,3 +138,69 @@ can restore the affected seat when its device is online.
 - Do not commit passwords or credentials.
 - Unencrypted MQTT is restricted to controlled development environments.
 - Remote broker access must be configured securely.
+
+## Buffered telemetry extension (v1 archive protocol)
+
+The original live topic and payload contracts are unchanged.
+This extension is independent of the Central State Manager.
+
+| Topic suffix | Publisher | Subscriber | QoS |
+|---|---|---|---|
+| devices/+/buffered | ESP32 | Archive bridge | 0 (application ACK/retry) |
+| devices/+/buffer-ack | Archive bridge | Owning ESP32 | 1 |
+
+Both topics are unretained. The Mosquitto bridge forwards
+buffered events inbound and acknowledgements outbound.
+
+Example observation:
+
+```json
+{
+  "v": 1,
+  "deviceId": "ESP32-01",
+  "seatId": "S1",
+  "bootId": "aabbccddeeff0011",
+  "seq": 16,
+  "state": "OCCUPIED",
+  "capturedUptimeMs": 49000,
+  "sentUptimeMs": 95000,
+  "offlineAtCapture": true,
+  "droppedTotal": 0
+}
+```
+
+The ESP32 records state changes and periodic ten-second samples
+in a bounded, volatile RAM FIFO (128 records per device). The
+queue stops accepting new observations when full and reports
+the cumulative number dropped for this boot. A device reset
+or power loss can lose unacknowledged records.
+
+An acknowledgement is the plain string `bootId:seq`, for example
+`aabbccddeeff0011:16`. It is emitted only after SQLite accepts
+the observation or confirms an identical original observation
+was previously committed. Each event is uniquely identified
+by device ID, random boot ID and sequence number. Retry metadata
+may change; conflicting original data is rejected.
+
+The ESP32 retries the oldest pending observation until it
+receives its matching storage ACK. The live MQTT path takes
+priority and does not replay archived readings.
+
+The capture uptime is preserved. The server estimates wall
+clock capture time as receipt time minus the difference
+between sent and captured uptime. It is not a synchronized
+device timestamp and can be late by transport latency or
+affected by simulator timing.
+
+Individual observations are written to `telemetry_archive`,
+not `seat_history`. They do not change live occupancy,
+eight-seat snapshot KPIs, historical availability estimates,
+health incidents or student notifications. The admin
+dashboard reports stored, offline/delayed (age ≥15 seconds
+or offline at capture) and reported dropped observations.
+
+This is an academic demonstration over the existing public
+MQTT namespace, not an authenticated production telemetry
+protocol. A public broker cannot guarantee authenticity,
+confidentiality or delivery. Use private authenticated MQTT,
+TLS and authorized publishers for real deployments.

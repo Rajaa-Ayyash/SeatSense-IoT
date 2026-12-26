@@ -34,6 +34,8 @@ const { createAdminPortal } = require('../auth/admin.cjs');
     assert.equal(response.status, 401, 'analytics endpoint must require authentication');
     assert.equal((await fetch(base + '/api/health')).status,401,'health endpoint requires authentication');
 
+    assert.equal((await fetch(base + '/api/archive')).status,401,'archive endpoint requires authentication');
+
     response = await fetch(base + '/login', { method: 'POST', redirect: 'manual', headers: {
       'content-type': 'application/x-www-form-urlencoded', origin: base
     }, body: new URLSearchParams({ email: 'dana.morgan@gmail.com', password: 'wrong-password-123' }) });
@@ -50,6 +52,10 @@ const { createAdminPortal } = require('../auth/admin.cjs');
     const html = await response.text();
     assert.match(html, /Management dashboard/);
     assert.match(html, /System Health Center/);
+    assert.match(html, /Offline Data Buffering/);
+    const archive=await fetch(base+'/api/archive',{headers:{cookie}});
+    assert.equal(archive.status,200);
+    assert.equal((await archive.json()).stored,0);
     response = await fetch(base + '/api/health',{headers:{cookie}});
     assert.equal(response.status,200);
     assert.equal((await response.json()).mode,'WAITING');
@@ -68,6 +74,8 @@ const { createAdminPortal } = require('../auth/admin.cjs');
     assert.equal(response.status, 401, 'logout must invalidate the session');
     assert.equal((await fetch(base + '/api/health',{headers:{cookie}})).status,401);
     console.log('PASS: protected system health endpoint and dashboard');
+    assert.equal((await fetch(base+'/api/archive',{headers:{cookie}})).status,401);
+    console.log('PASS: protected archive endpoint and dashboard');
     console.log('PASS: logout invalidates access');
   } finally {
     await new Promise(resolve => server.close(resolve));

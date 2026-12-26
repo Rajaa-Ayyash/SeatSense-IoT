@@ -1825,5 +1825,102 @@
         "wires": [
             []
         ]
+    },
+    {
+        "id": "bafe98c014d23101",
+        "type": "mqtt in",
+        "z": "ac43302f78ec1169",
+        "name": "Buffered Telemetry Input",
+        "topic": "seatsense/nnu/demo-7f39a/v1/devices/+/buffered",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "db0accbaaa7e1ee4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 790,
+        "wires": [
+            [
+                "bafe98c014d23102"
+            ]
+        ]
+    },
+    {
+        "id": "bafe98c014d23102",
+        "type": "function",
+        "z": "ac43302f78ec1169",
+        "name": "Prepare Archive Observation",
+        "func": "\nconst base=\"seatsense/nnu/demo-7f39a/v1\";\nif (msg.retain === true || typeof msg.topic !== 'string' ||\n    !msg.topic.startsWith(base+'/devices/')) return null;\nconst parts=msg.topic.slice((base+'/devices/').length).split('/');\nif (parts.length!==2 || !/^ESP32-0[1-4]$/.test(parts[0]) || parts[1]!=='buffered') return null;\nif (typeof msg.payload!=='string' || msg.payload.length>1024) return null;\nlet reading;\ntry { reading=JSON.parse(msg.payload); } catch { return null; }\nif (!reading || reading.deviceId!==parts[0] || typeof reading.bootId!=='string' ||\n    !/^[a-f0-9]{16}$/.test(reading.bootId) || !Number.isInteger(reading.seq) ||\n    reading.seq<1 || reading.seq>0xffffffff) return null;\nmsg.bufferDeviceId=parts[0];\nmsg.bufferExpectedAck=reading.bootId+':'+reading.seq;\nmsg.headers={'content-type':'application/json'};\nmsg.requestTimeout=2500;\nmsg.payload={topicDeviceId:parts[0],reading};\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 790,
+        "wires": [
+            [
+                "bafe98c014d23103"
+            ]
+        ]
+    },
+    {
+        "id": "bafe98c014d23103",
+        "type": "http request",
+        "z": "ac43302f78ec1169",
+        "name": "Persist Buffered Observation",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://127.0.0.1:1882/internal/buffered-reading",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "x": 710,
+        "y": 790,
+        "wires": [
+            [
+                "bafe98c014d23104"
+            ]
+        ]
+    },
+    {
+        "id": "bafe98c014d23104",
+        "type": "function",
+        "z": "ac43302f78ec1169",
+        "name": "ACK Only Stored Observations",
+        "func": "\nconst result=msg.payload;\nif (msg.statusCode!==200 || !result || result.accepted!==true ||\n    !/^ESP32-0[1-4]$/.test(msg.bufferDeviceId||'') ||\n    result.deviceId!==msg.bufferDeviceId || result.ack!==msg.bufferExpectedAck ||\n    !/^[a-f0-9]{16}:[1-9][0-9]{0,9}$/.test(result.ack||'')) return null;\nreturn {topic:\"seatsense/nnu/demo-7f39a/v1\"+'/devices/'+result.deviceId+'/buffer-ack',\n    payload:result.ack,qos:1,retain:false};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 990,
+        "y": 790,
+        "wires": [
+            [
+                "bafe98c014d23105"
+            ]
+        ]
+    },
+    {
+        "id": "bafe98c014d23105",
+        "type": "mqtt out",
+        "z": "ac43302f78ec1169",
+        "name": "Buffered Storage ACK",
+        "topic": "",
+        "qos": "1",
+        "retain": "false",
+        "broker": "db0accbaaa7e1ee4",
+        "x": 1220,
+        "y": 790,
+        "wires": []
     }
 ]
