@@ -186,3 +186,55 @@ Historical estimates remain separate from confirmed seat
 statuses and the existing live email alert process.
 
 All existing automated regression tests passed.
+
+---
+
+## Administrator Alert Aggregation Testing
+
+**Test Date:** 26 December 2026
+
+**Feature Branch:** `feature/admin-alert-aggregation`
+
+**Aggregation Window:** 5 seconds
+
+### Automated Tests
+
+| ID | Test Scenario | Result |
+|---|---|---|
+| AA-01 | Single event retains the original email template | PASS |
+| AA-02 | Four events across separate requests generate one offline email | PASS |
+| AA-03 | Separate windows produce separate offline and recovery emails | PASS |
+| AA-04 | Mixed events preserve transition order | PASS |
+| AA-05 | Invalid, duplicate and stale transitions are ignored | PASS |
+| AA-06 | SMTP failures are reported and failed events can be retried if received again | PASS |
+| AA-07 | Slow SMTP delivery does not reorder subsequent windows | PASS |
+
+**Result: 7/7 PASSED**
+
+### Manual End-to-End Tests
+
+| Scenario | Observed Result | Status |
+|---|---|---|
+| Multiple device failures | Four devices reported in two consolidated emails | PASS |
+| Multiple device recoveries | Four devices reported in one consolidated email | PASS |
+| Individual device failure | Original individual offline email delivered | PASS |
+| Continued offline state | No repeated notification during the observation period | PASS |
+| Individual device recovery | Original individual online email delivered | PASS |
+
+### Conclusion
+
+Administrator alert aggregation reduces email volume
+while preserving device status transitions and the
+existing individual notification design.
+
+The five-second aggregation window provides a balance
+between notification consolidation and timely fault
+reporting.
+
+### Final Regression Validation
+
+Following the administrator alert aggregation improvement,
+all 49 automated tests passed successfully.
+
+Integrated Node-RED flow generation completed without
+unexpected changes.

@@ -465,9 +465,189 @@ function deviceEmail(change) {
     };
 }
 
+// 5. Aggregated Admin Device Status Email
+
+function deviceBatchEmail(changes) {
+    if (!Array.isArray(changes) || changes.length === 0) {
+        throw new TypeError('Expected at least one device change');
+    }
+
+    // Keep the original template for a single event.
+    if (changes.length === 1) {
+        return deviceEmail(changes[0]);
+    }
+
+    const offline = changes.filter(
+        c => c.newStatus === 'OFFLINE'
+    ).length;
+
+    const online = changes.filter(
+        c => c.newStatus === 'ONLINE'
+    ).length;
+
+    const deviceCount = new Set(
+        changes.map(c => c.deviceId)
+    ).size;
+
+    const mixed = offline > 0 && online > 0;
+
+    const affectedSeats = [...new Set(
+        changes.flatMap(c =>
+            Object.hasOwn(DEVICES, c.deviceId)
+                ? DEVICES[c.deviceId].seats
+                : []
+        )
+    )].sort();
+
+    const seatsLabel =
+        affectedSeats.join(', ') || 'Not confirmed';
+
+    const accent = mixed
+        ? '#956216'
+        : offline
+            ? COLORS.red
+            : COLORS.green;
+
+    const background = mixed
+        ? '#FFF7E4'
+        : offline
+            ? '#FDEEEF'
+            : '#EAF6F0';
+
+    const title = mixed
+        ? 'Device status summary'
+        : offline
+            ? 'Multiple device connections lost'
+            : 'Multiple device connections restored';
+
+    const subject = mixed
+        ? 'SeatSense - Device status summary (' +
+            changes.length + ' changes)'
+        : 'SeatSense - ' + deviceCount + ' devices ' +
+            (offline ? 'OFFLINE' : 'ONLINE');
+
+    const summary =
+        deviceCount + ' device(s), ' +
+        offline + ' offline event(s), ' +
+        online + ' online event(s).';
+
+    const rows = changes.map(change => {
+        const id = String(change.deviceId);
+
+        const device = Object.hasOwn(DEVICES, id)
+            ? DEVICES[id]
+            : { zone: 'Not confirmed', seats: [] };
+
+        return {
+            id,
+            zone: device.zone,
+            seats: device.seats.join(', ') || 'Not confirmed',
+            previous: change.previousStatus,
+            current: change.newStatus,
+            detected: formatTime(change.changedAt),
+            color: change.newStatus === 'ONLINE'
+                ? COLORS.green
+                : COLORS.red
+        };
+    });
+
+    const action = mixed
+        ? 'Review the recorded transitions and check the current device status on the admin dashboard.'
+        : offline
+            ? 'Check power, Wi-Fi and MQTT connectivity for the listed devices.'
+            : 'Confirm that fresh sensor readings are received for the associated seats.';
+
+    const text = [
+        'SeatSense - ' + title,
+        '',
+        summary,
+        'Associated seats: ' + seatsLabel,
+        '',
+        ...rows.flatMap(row => [
+            row.id + ' | ' + row.zone + ' | Seats: ' + row.seats,
+            'Transition: ' + row.previous + ' -> ' + row.current,
+            'Detected at: ' + row.detected,
+            ''
+        ]),
+        'Recommended action:',
+        action,
+        '',
+        'These are recorded events, not a guarantee of current device status.'
+    ].join('\n');
+
+    const cards = rows.map(row => `
+        <table role="presentation" width="100%" cellspacing="0"
+        cellpadding="0" style="border:1px solid ${COLORS.border};
+        border-radius:10px;margin:0 0 16px;">
+
+            <tr>
+                <td colspan="2" style="padding:14px;font-size:18px;
+                font-weight:bold;color:${row.color};">
+                    ${escapeHtml(row.id)} &bull;
+                    ${escapeHtml(row.current)}
+                </td>
+            </tr>
+
+            ${detailRow('Location', row.zone)}
+            ${detailRow('Associated seats', row.seats)}
+            ${detailRow('Previous status', row.previous)}
+            ${detailRow('Status at detection', row.current, row.color)}
+            ${detailRow('Detected at', row.detected)}
+
+        </table>
+    `).join('');
+
+    const body = `
+        <div style="background:${background};border-radius:10px;
+        padding:18px;margin-bottom:22px;color:${accent};">
+
+            <div style="font-size:24px;font-weight:bold;">
+                ${deviceCount} affected
+                ${deviceCount === 1 ? 'device' : 'devices'}
+            </div>
+
+            <p style="font-size:14px;margin:8px 0 0;">
+                ${offline} OFFLINE &bull; ${online} ONLINE events
+            </p>
+
+            <p style="font-size:14px;margin:8px 0 0;">
+                Associated seats: ${escapeHtml(seatsLabel)}
+            </p>
+
+        </div>
+
+        ${cards}
+
+        ${callout(
+            'Recommended action',
+            action,
+            accent,
+            background
+        )}
+
+        <p style="font-size:13px;color:${COLORS.muted};line-height:1.7;">
+            These are recorded events. Check the live dashboard for
+            the current device and seat status.
+        </p>
+    `;
+
+    return {
+        subject,
+        text,
+        html: layout({
+            title,
+            subtitle: 'Device transitions recorded within a short notification window.',
+            accent,
+            body
+        })
+    };
+}
+
+
 
 module.exports = {
     verificationEmail,
     availabilityEmail,
-    deviceEmail
+    deviceEmail,
+    deviceBatchEmail
 };
