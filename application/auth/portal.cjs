@@ -7,12 +7,15 @@ const os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
 const { createAlerts } = require('./alerts.cjs');
 const {
+    createDeviceAlertBatcher
+} = require('./device-alert-batcher.cjs');
+const {
     createStudentSnapshotProvider
 } = require('./student-snapshot.cjs');
 const {
     verificationEmail,
     availabilityEmail,
-    deviceEmail
+    deviceBatchEmail
 } = require('./email-templates.cjs');
 const { promisify } = require('node:util');
 const scrypt = promisify(crypto.scrypt);
@@ -51,7 +54,15 @@ function createPortal({sendCode, sendAlert, sendDeviceAlert, snapshot, vuePath, 
   const validPassword = p => typeof p==='string' && p.length>=12 && p.length<=128 && Buffer.byteLength(p)<=512;
   const normEmail = value => String(value||'').trim().toLowerCase();
   const challenges = new Map(), sessions = new Map(), limits = new Map();
-  const deviceMailStates = new Map();
+  const deviceAlerts = createDeviceAlertBatcher({
+      windowMs: 5000,
+
+      sendBatch: changes => sendDeviceAlert(
+          changes.length === 1
+              ? changes[0]
+              : changes
+      )
+  });
   const origins = new Set(['http://localhost:'+port,'http://127.0.0.1:'+port]);
   const mac = (id,code) => crypto.createHmac('sha256',secret).update(id+':'+code).digest();
   const clean = () => {
@@ -197,25 +208,8 @@ input[aria-invalid="true"]:focus-visible{outline-color:#dc2626}
         for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>8192)return json(res,413,{error:'Payload too large'});}
         let data;try{data=JSON.parse(raw);}catch{return json(res,400,{error:'Invalid JSON'});}
         if(!Array.isArray(data.deviceChanges) || data.deviceChanges.length>4) return json(res,400,{error:'Invalid device changes'});
-        const results=[];
-        for(const change of data.deviceChanges){
-          if(!change || !/^ESP32-0[1-4]$/.test(change.deviceId||'') ||
-             !['ONLINE','OFFLINE'].includes(change.newStatus) ||
-             !['ONLINE','OFFLINE','UNKNOWN'].includes(change.previousStatus) ||
-             change.previousStatus===change.newStatus) continue;
-          const known=deviceMailStates.get(change.deviceId);
-          if(known && known!==change.previousStatus) continue;
-          if(known===change.newStatus) continue;
-          deviceMailStates.set(change.deviceId,change.newStatus);
-          try{
-            await sendDeviceAlert(change);
-            results.push({deviceId:change.deviceId,status:change.newStatus,sent:true});
-          }catch(error){
-            deviceMailStates.set(change.deviceId,change.previousStatus);
-            console.error('Device alert email failed for '+change.deviceId+':',error.message);
-            results.push({deviceId:change.deviceId,status:change.newStatus,sent:false});
-          }
-        }
+        const results = await deviceAlerts.enqueue(data.deviceChanges);
+
         return json(res,200,{ok:true,results});
       }
       if(!auth)return p==='/student'?redirect(res,'/'):json(res,401,{error:'Sign in required'});
@@ -299,7 +293,11 @@ const sendDeviceAlert = async (change) => {
             address: user
         },
         to: ADMIN_EMAIL,
-        ...deviceEmail(change)
+        ...deviceBatchEmail(
+            Array.isArray(change)
+                ? change
+                : [change]
+        )
     });
 
     if (!result.accepted?.some(

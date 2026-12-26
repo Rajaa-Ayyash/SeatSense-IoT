@@ -1432,3 +1432,73 @@ historical database to remain accessible.
 The reliability of historical estimates depends on the
 quantity, quality, and representativeness of collected
 occupancy data.
+
+---
+
+## Administrator Device Alert Aggregation
+
+SeatSense aggregates device connectivity notifications to
+reduce unnecessary administrator email volume during
+simultaneous device failures and recoveries.
+
+### Aggregation Behavior
+
+- Device status changes are collected within a five-second
+  notification window.
+- A single device event retains the original individual
+  email template.
+- Multiple events within the same window are combined
+  into one consolidated email.
+- Mixed ONLINE and OFFLINE events are included in a
+  combined device status summary.
+- Duplicate and invalid transitions are excluded.
+- Device event ordering is preserved.
+- SMTP failures are reported without falsely marking
+  notifications as successfully delivered.
+
+### Notification Content
+
+Aggregated emails include:
+
+- Number of affected devices.
+- Device identifiers and locations.
+- Associated seats.
+- Previous status and status at detection.
+- Individual event detection timestamps.
+- Recommended administrator actions.
+
+### System Independence
+
+Alert aggregation does not modify the existing heartbeat
+timeout, real-time seat updates, student email preferences,
+authentication, historical analytics, or availability
+fallback behavior.
+
+The aggregation queue operates in memory. Pending events
+are not persisted across unexpected portal shutdowns.
+
+### Manual Validation
+
+During testing:
+
+- Four ONLINE events were combined into one email.
+- Four OFFLINE events produced two emails, containing
+  three devices and one device respectively.
+- Individual device alerts retained their original design.
+- No repeated alert was received while an individual
+  device remained offline.
+
+The combined failure and recovery scenario reduced the
+number of emails from eight to three, a 62.5% reduction
+in this test.
+
+The number of emails depends on the timing of device
+status transitions.
+
+### Final Regression Validation
+
+Following the administrator alert aggregation improvement,
+all 49 automated tests passed successfully.
+
+Integrated Node-RED flow generation completed without
+unexpected changes.
