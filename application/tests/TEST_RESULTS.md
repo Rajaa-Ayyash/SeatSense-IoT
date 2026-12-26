@@ -336,3 +336,121 @@ The Smart Fault Diagnosis & Incident Management feature
 successfully demonstrated fault isolation, persistent
 incident tracking, observed reliability monitoring, and
 automatic recovery.
+
+## Offline Data Buffering and Telemetry Recovery Validation
+
+Validation date: 26 December 2026
+
+### Automated Regression Results
+
+| Test category | Passed checks |
+| --- | ---: |
+| Multi-device middleware | 7 |
+| Application logic | 12 |
+| Administrator portal | 4 |
+| SQLite analytics | 9 |
+| Historical availability fallback | 6 |
+| Student snapshot provider | 6 |
+| Administrator alert aggregation | 7 |
+| Incident management | 15 |
+| Health bridge | 2 |
+| Health portal | 1 |
+| Telemetry archive | 8 |
+| Buffered telemetry bridge | 3 |
+| Buffered telemetry portal | 1 |
+| Total | 81 |
+
+Result: PASS — all 81 Node.js and Python checks completed successfully.
+
+### Offline Telemetry Automated Scenarios
+
+| Scenario | Result |
+| --- | --- |
+| Storage before acknowledgment | PASS |
+| Duplicate retry handling | PASS |
+| Conflicting event identifier rejection | PASS |
+| Invalid payload and ownership rejection | PASS |
+| Boot identity isolation | PASS |
+| Delayed observation classification | PASS |
+| SQLite write failure handling | PASS |
+| Archive persistence after restart | PASS |
+| Independent archival processing path | PASS |
+| Invalid and retained message rejection | PASS |
+| Matching storage acknowledgment | PASS |
+| Local archival endpoint integration | PASS |
+| Protected administrator archive endpoint | PASS |
+
+### Practical Wokwi Validation
+
+| Scenario | Result |
+| --- | --- |
+| Four updated ESP32 simulations operating | PASS |
+| Eight seats reporting valid live states | PASS |
+| Controlled 60-second MQTT interruption | PASS |
+| Continued sensor monitoring during interruption | PASS |
+| Seat-state changes captured while disconnected | PASS |
+| Twelve observations queued during interruption | PASS |
+| Automatic MQTT reconnection | PASS |
+| Twelve queued observations acknowledged | PASS |
+| Pending buffer returned to zero | PASS |
+| Recovered observations displayed in Admin Dashboard | PASS |
+| Four devices contributing archived observations | PASS |
+| Student Dashboard remains operational | PASS |
+| System Health Center remains operational | PASS |
+
+### Observed Dashboard Metrics
+
+| Metric | Value |
+| --- | ---: |
+| Total stored observations | 252 |
+| Recovered or delayed observations | 20 |
+| ESP32-01 stored observations | 120 |
+| ESP32-02 stored observations | 48 |
+| ESP32-03 stored observations | 35 |
+| ESP32-04 stored observations | 49 |
+| Reported buffer overflow drops | 0 |
+| Reporting devices | 4/4 |
+| Online devices | 4/4 |
+| Active sensor faults | 0 |
+| Open incidents | 0 |
+
+The dashboard metrics are cumulative observations from the validation
+session. Zero reported drops does not establish zero data loss across
+device restarts or unobserved operating periods.
+
+### Integration and Repository Validation
+
+| Validation | Result |
+| --- | --- |
+| Integrated Node-RED flow generation | PASS |
+| Application snapshot compatibility | PASS |
+| Existing administrator alert bridge retained | PASS |
+| Existing health bridge retained | PASS |
+| Independent buffered telemetry bridge added | PASS |
+| Deterministic SHA-256 flow regeneration | PASS |
+| Git whitespace validation | PASS |
+
+### Host C++ Test Environment Limitation
+
+The local Windows host test command:
+
+`node embedded/tests/test-offline-buffer.cjs`
+
+could not complete because the installed MinGW compiler failed to
+execute its assembler (as.exe).
+
+Status: BLOCKED — local compiler toolchain issue.
+
+This test is excluded from the 81 successful automated checks.
+Actual ESP32 firmware compilation and operation were validated
+successfully in all four Wokwi simulations.
+
+### Conclusion
+
+Offline Data Buffering and Automatic Telemetry Recovery were
+successfully demonstrated through automated backend tests and
+practical Wokwi integration.
+
+The existing SeatSense regression suite passed without reported
+test failures. Local host C++ validation remains outstanding
+on the Windows development machine.

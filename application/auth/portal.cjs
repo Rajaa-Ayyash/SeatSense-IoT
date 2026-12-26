@@ -6,6 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
 const { createAlerts } = require('./alerts.cjs');
+const { createTelemetryArchive } = require('./telemetry-archive.cjs');
 const { createIncidentManager } = require('./incident-manager.cjs');
 const { incidentEmail } = require('./incident-email-templates.cjs');
 const {
@@ -35,6 +36,7 @@ function createPortal({sendCode, sendAlert, sendDeviceAlert, sendIncidentAlert, 
   const db = new DatabaseSync(databasePath);
   db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS auth_users (email TEXT PRIMARY KEY, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)');
   const alerts=createAlerts({db,snapshot,sendAlert,now});
+  const archive = createTelemetryArchive({db,now});
   const incidents = createIncidentManager({db,now,sendBatch:sendIncidentAlert});
   const studentSnapshot = createStudentSnapshotProvider({
       db,
@@ -130,7 +132,7 @@ input[aria-invalid="true"]:focus-visible{outline-color:#dc2626}
       if(!origins.has('http://'+req.headers.host))return json(res,403,{error:'Invalid host'});
       const url = new URL(req.url,'http://localhost:'+port);
       const p=url.pathname, auth=session(req);
-      if(req.method==='POST' && !['/internal/device-events','/internal/health-snapshot'].includes(p) && !origins.has(req.headers.origin)) return json(res,403,{error:'Invalid origin'});
+      if(req.method==='POST' && !['/internal/device-events','/internal/health-snapshot','/internal/buffered-reading'].includes(p) && !origins.has(req.headers.origin)) return json(res,403,{error:'Invalid origin'});
       if(req.method==='GET'&&p==='/auth-ui.js')return reply(res,200,'text/javascript; charset=utf-8',authValidationScript);
       if(req.method==='GET'&&p==='/')return auth?redirect(res,'/student'):login(res);
       if(req.method==='GET'&&(p==='/register'||p==='/forgot'))return auth?redirect(res,'/student'):login(res,'',false,200,{},p.slice(1));
@@ -202,6 +204,20 @@ input[aria-invalid="true"]:focus-visible{outline-color:#dc2626}
       }
       if(req.method==='POST'&&p==='/logout'){
         sessions.delete(cookies(req).ss_session);tickets.delete(cookies(req).ss_ticket);challenges.delete(cookies(req).ss_challenge);return redirect(res,'/',[cookie('ss_session','',0),cookie('ss_challenge','',0),cookie('ss_ticket','',0)]);
+      }
+      // Independent archive path: local Node-RED only, never affects live state.
+      if(req.method==='POST' && p==='/internal/buffered-reading'){
+        const remote=req.socket.remoteAddress||'';
+        if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(remote) ||
+           req.headers.origin || req.headers['sec-fetch-site']) return json(res,403,{error:'Local service access only'});
+        if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return json(res,415,{error:'JSON required'});
+        let raw='';
+        for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>2048)return json(res,413,{error:'Payload too large'});}
+        let payload;try{payload=JSON.parse(raw);}catch{return json(res,400,{error:'Invalid JSON'});}
+        try{
+          const result=archive.store(payload);
+          return json(res,result.accepted?200:result.reason==='CONFLICT'?409:400,result);
+        }catch{return json(res,503,{error:'Archive storage unavailable'});}
       }
       // Independent health feed. Local Node-RED only; no cross-origin browser calls.
       if(req.method==='POST' && p==='/internal/health-snapshot'){

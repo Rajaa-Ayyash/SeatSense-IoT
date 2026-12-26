@@ -1660,3 +1660,121 @@ automatic recovery, persistent incident history, and
 notification handling.
 
 All 68 automated validation checks passed successfully.
+
+## Offline Data Buffering and Automatic Telemetry Recovery
+
+SeatSense extends its fault-tolerant architecture with an independent
+offline telemetry buffering and recovery mechanism.
+
+The feature allows ESP32 devices to continue collecting seat observations
+during temporary MQTT connectivity interruptions while the device remains
+powered and operational.
+
+### Key Features
+
+- Independent RAM-based FIFO buffer for each ESP32 device.
+- Buffer capacity of 128 observations per device.
+- Periodic observation sampling and seat-state change recording.
+- Continued sensor monitoring during temporary MQTT disconnection.
+- Automatic transmission of buffered observations after reconnection.
+- Unique boot identifiers and sequential observation identifiers.
+- Application-level storage acknowledgments (ACK).
+- Idempotent storage to prevent duplicate database records.
+- Estimated capture timestamps and explicit queued durations.
+- Buffer overflow tracking through reported drop counters.
+- Persistent telemetry archiving using SQLite.
+- Independent MQTT and Node-RED archival processing.
+
+### Data Recovery Workflow
+
+1. The ESP32 continues monitoring its assigned ultrasonic sensors.
+2. Observations are added to the local FIFO buffer.
+3. During an MQTT interruption, observations remain queued.
+4. When connectivity returns, buffered observations are transmitted.
+5. The backend validates and stores each observation in SQLite.
+6. A storage acknowledgment is returned to the originating device.
+7. The ESP32 removes the acknowledged observation from its buffer.
+
+Observations remain queued until a matching storage acknowledgment
+is received.
+
+### Administrator Monitoring
+
+The Admin Dashboard includes a dedicated Offline Data Buffering section
+that displays:
+
+- Total stored observations.
+- Recovered or delayed observations.
+- Reported buffer overflow drops.
+- Number of reporting ESP32 devices.
+- Individual device archive statistics.
+- Recently recovered or delayed observations.
+- Estimated capture times, storage times and queued durations.
+
+### Integration with Existing Features
+
+Buffered telemetry is processed through a separate archival pipeline.
+
+Recovered observations do not overwrite current live seat availability,
+trigger outdated student notifications or create artificial historical
+occupancy snapshots.
+
+The existing heartbeat monitoring, administrator connectivity alerts,
+historical availability fallback, seat recommendations, authentication,
+notification aggregation and smart fault diagnosis remain operational.
+
+### Practical Validation
+
+The feature was successfully validated using four ESP32 devices and
+eight ultrasonic sensors simulated in Wokwi.
+
+During a controlled 60-second MQTT interruption on ESP32-01:
+
+- Sensor sampling continued.
+- Seat S1 changed from AVAILABLE to OCCUPIED and back to AVAILABLE.
+- Twelve observations accumulated in the local buffer.
+- MQTT connectivity was automatically restored.
+- All twelve queued observations received storage acknowledgments.
+- The pending buffer count returned to zero.
+
+Final four-device dashboard observations:
+
+| Metric | Observed result |
+| --- | ---: |
+| Stored observations | 252 |
+| Recovered or delayed observations | 20 |
+| Reported drops | 0 |
+| Reporting devices | 4/4 |
+| Online devices | 4/4 |
+| Active sensor faults | 0 |
+| Open incidents | 0 |
+
+These values represent the observed validation session rather than
+fixed system limits or performance guarantees.
+
+### Design Limitations
+
+- The device buffer is volatile RAM and does not survive power loss
+  or device restart.
+- Buffer capacity is finite; observations may be dropped when it is full.
+- Reported drops do not include unreported data lost during a restart.
+- Capture timestamps are estimated using device monotonic time and
+  server receipt time.
+- Archived observations are separate from snapshot-based occupancy
+  analytics.
+- The public MQTT broker configuration is intended for demonstration
+  and is not a production-grade authenticated transport.
+
+### Final Regression Validation
+
+All 81 executed Node.js and Python automated checks passed successfully.
+
+Integrated Node-RED flow generation completed successfully and produced
+an identical SHA-256 file hash when regenerated.
+
+All four updated ESP32 firmware simulations operated successfully in Wokwi.
+
+The local Windows host C++ test could not complete because the installed
+MinGW toolchain could not execute its assembler (as.exe).
+This environmental limitation is recorded separately from the successful
+automated checks and practical Wokwi validation.
